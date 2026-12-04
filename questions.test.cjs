@@ -68,12 +68,15 @@ test("Present Perfect drills use correct agreement, participles and time referen
   }
 });
 
-test("word-order choices preserve exactly the same words", () => {
+test("word-order tiles and choices preserve exactly the same words", () => {
   const tokens = (text) => text.toLowerCase().replace(/\.$/, "").split(/\s+/).sort().join(" ");
   for (const tense of Object.keys(generator.TENSES)) {
     for (let iteration = 0; iteration < 100; iteration++) {
       const question = generator.makeSentenceOrderQuestion(tense);
       validateChoices(question);
+      const words = question.answer.replace(/\.$/, "").split(/\s+/);
+      assert.deepEqual([...question.words].sort(), words.slice().sort());
+      assert.notEqual(question.words.join(" "), words.join(" "));
       for (const option of question.options) assert.equal(tokens(option), tokens(question.answer));
     }
   }

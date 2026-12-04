@@ -981,7 +981,8 @@ function makeSentenceOrderQuestion(tenseKey) {
     words.slice(2).concat(words.slice(0, 2)),
   ].map((order) => `${order.join(" ")}.`);
   return { ...source, type: "sentenceOrder",
-    question: `Put the words in order (${TENSES[tenseKey]}): ${scrambled.join(" / ")}`,
+    question: `Put the words in order (${TENSES[tenseKey]})`,
+    words: scrambled,
     options: shuffleArray([source.answer, ...wrongOrders]),
     explanation: `A statement places the subject before the verb or auxiliary. ${source.explanation}`,
     sig: `sentenceOrder|${source.sig}` };

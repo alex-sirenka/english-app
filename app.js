@@ -172,9 +172,9 @@ function renderQuestion() {
     questionTextEl.textContent = q.question;
     renderOptions(q.options, q.answer, q.acceptable);
   } else if (q.type === "sentenceOrder") {
-    questionInstructionEl.textContent = "Choose the correctly ordered sentence";
+    questionInstructionEl.textContent = "Select the words to build the sentence";
     questionTextEl.textContent = q.question;
-    renderOptions(q.options, q.answer);
+    renderWordOrder(q.words, q.answer);
   } else if (q.type === "comprehension") {
     questionInstructionEl.textContent = "Read and choose the correct answer";
     questionTextEl.textContent = q.question;
@@ -188,6 +188,110 @@ function renderPassage(text) {
   passage.className = "passage-card";
   passage.textContent = text;
   answerAreaEl.appendChild(passage);
+}
+
+function renderWordOrder(words, correctAnswer) {
+  const selectedIndices = [];
+
+  const sentenceSection = document.createElement("div");
+  sentenceSection.className = "word-section";
+  const sentenceLabel = document.createElement("p");
+  sentenceLabel.id = "sentence-label";
+  sentenceLabel.className = "word-label";
+  sentenceLabel.textContent = "Your sentence";
+  const sentence = document.createElement("div");
+  sentence.className = "word-tiles sentence-tiles";
+  sentence.setAttribute("role", "group");
+  sentence.setAttribute("aria-labelledby", sentenceLabel.id);
+  const sentencePlaceholder = document.createElement("span");
+  sentencePlaceholder.className = "word-placeholder";
+  sentencePlaceholder.textContent = "Choose words from the bank below.";
+  sentence.appendChild(sentencePlaceholder);
+  const hint = document.createElement("p");
+  hint.className = "word-hint";
+  hint.textContent = "Select a word in your sentence to return it to the bank.";
+  sentenceSection.appendChild(sentenceLabel);
+  sentenceSection.appendChild(sentence);
+  sentenceSection.appendChild(hint);
+
+  const bankSection = document.createElement("div");
+  bankSection.className = "word-section";
+  const bankLabel = document.createElement("p");
+  bankLabel.id = "word-bank-label";
+  bankLabel.className = "word-label";
+  bankLabel.textContent = "Word bank";
+  const bank = document.createElement("div");
+  bank.className = "word-tiles word-bank";
+  bank.setAttribute("role", "group");
+  bank.setAttribute("aria-labelledby", bankLabel.id);
+  const bankPlaceholder = document.createElement("span");
+  bankPlaceholder.className = "word-placeholder";
+  bankPlaceholder.textContent = "All words used.";
+  bank.appendChild(bankPlaceholder);
+  bankSection.appendChild(bankLabel);
+  bankSection.appendChild(bank);
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "word-clear";
+  clearBtn.textContent = "Clear";
+  clearBtn.setAttribute("aria-label", "Clear sentence");
+  const announcement = document.createElement("span");
+  announcement.className = "visually-hidden";
+  announcement.setAttribute("aria-live", "polite");
+
+  const tiles = words.map((word, index) => {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "word-tile";
+    tile.textContent = word;
+    tile.addEventListener("click", (event) => {
+      const selectedIndex = selectedIndices.indexOf(index);
+      if (selectedIndex === -1) selectedIndices.push(index);
+      else selectedIndices.splice(selectedIndex, 1);
+      update();
+      tile.focus({ preventScroll: event.detail !== 0 });
+    });
+    return tile;
+  });
+
+  clearBtn.addEventListener("click", (event) => {
+    selectedIndices.length = 0;
+    update();
+    tiles[0]?.focus({ preventScroll: event.detail !== 0 });
+  });
+
+  [sentenceSection, bankSection, clearBtn, announcement].forEach((element) =>
+    answerAreaEl.appendChild(element)
+  );
+
+  function update() {
+    selectedIndices.forEach((index) => {
+      tiles[index].setAttribute("aria-label", `Remove ${words[index]} from sentence`);
+      sentence.appendChild(tiles[index]);
+    });
+    tiles.forEach((tile, index) => {
+      if (!selectedIndices.includes(index)) {
+        tile.setAttribute("aria-label", `Add ${words[index]} to sentence`);
+        bank.appendChild(tile);
+      }
+    });
+
+    const givenAnswer = selectedIndices.map((index) => words[index]).join(" ");
+    sentencePlaceholder.hidden = selectedIndices.length > 0;
+    bankPlaceholder.hidden = selectedIndices.length < words.length;
+    clearBtn.disabled = selectedIndices.length === 0;
+    announcement.textContent = givenAnswer ? `Your sentence: ${givenAnswer}` : "No words selected.";
+
+    if (selectedIndices.length === words.length) {
+      recordAnswer(givenAnswer, null, false, normalize(givenAnswer) === normalize(correctAnswer));
+    } else {
+      state.pendingAnswer = null;
+      nextBtn.disabled = true;
+    }
+  }
+
+  update();
 }
 
 function renderOptions(options, correctAnswer, acceptable = []) {
