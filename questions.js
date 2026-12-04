@@ -267,6 +267,7 @@ const PC_PHRASES = ["right now", "at the moment", "today"];
 const PAST_PHRASES = ["yesterday", "last week", "last weekend", "a few days ago", "last Friday", "after school", "in the evening"];
 const PAST_CONT_EVENTS = ["the phone rang", "it started to rain", "someone walked in", "the lights went out", "someone came home", "the bell rang", "someone knocked on the door", "the music stopped", "it began to snow", "the lesson started"];
 const FUTURE_PHRASES = ["tomorrow", "next week", "next weekend", "soon", "after school", "in the evening"];
+const PRESENT_PERFECT_PHRASES = ["today", "this week", "this month"];
 
 const READING_PASSAGES = [
   {
@@ -553,35 +554,36 @@ function makeFormQuestion(tenseKey) {
   let answer;
   let prompt;
   let explanation;
+  let phrase;
 
   if (tenseKey === "presentSimple") {
-    const phrase = randomChoice(PS_PHRASES);
+    phrase = randomChoice(PS_PHRASES);
     answer = `${capitalizeFirst(subject.cat.doAux)} ${subjLower} ${verb.base}${complement} ${phrase}?`;
     prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = "Present Simple questions use Do/Does + subject + base verb.";
   } else if (tenseKey === "presentContinuous") {
-    const phrase = randomChoice(PC_PHRASES);
+    phrase = randomChoice(PC_PHRASES);
     answer = `${capitalizeFirst(subject.cat.be)} ${subjLower} ${verb.ing}${complement} ${phrase}?`;
     prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = "Present Continuous questions use Am/Is/Are + subject + verb-ing.";
   } else if (tenseKey === "pastSimple") {
-    const phrase = randomChoice(PAST_PHRASES);
+    phrase = randomChoice(PAST_PHRASES);
     answer = `Did ${subjLower} ${verb.base}${complement} ${phrase}?`;
     prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = "Past Simple questions use Did + subject + base verb.";
   } else if (tenseKey === "pastContinuous") {
-    const event = randomChoice(PAST_CONT_EVENTS);
-    answer = `${capitalizeFirst(subject.cat.wasWere)} ${subjLower} ${verb.ing}${complement} when ${event}?`;
-    prompt = `${subject.text} / ${verb.base}${complement} / when ${event}`;
+    phrase = `when ${randomChoice(PAST_CONT_EVENTS)}`;
+    answer = `${capitalizeFirst(subject.cat.wasWere)} ${subjLower} ${verb.ing}${complement} ${phrase}?`;
+    prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = "Past Continuous questions use Was/Were + subject + verb-ing.";
   } else if (tenseKey === "presentPerfect" || tenseKey === "pastPerfect") {
     const auxiliary = tenseKey === "pastPerfect" ? "Had" : subject.cat === CAT_S3 ? "Has" : "Have";
-    const phrase = tenseKey === "pastPerfect" ? "before the visitors arrived" : "yet";
+    phrase = tenseKey === "pastPerfect" ? "before the visitors arrived" : randomChoice(PRESENT_PERFECT_PHRASES);
     answer = `${auxiliary} ${subjLower} ${verb.participle}${complement} ${phrase}?`;
     prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = `${TENSES[tenseKey]} questions use ${tenseKey === "pastPerfect" ? "Had" : "Have/Has"} + subject + past participle.`;
   } else {
-    const phrase = randomChoice(FUTURE_PHRASES);
+    phrase = randomChoice(FUTURE_PHRASES);
     answer = `Will ${subjLower} ${verb.base}${complement} ${phrase}?`;
     prompt = `${subject.text} / ${verb.base}${complement} / ${phrase}`;
     explanation = "Future Simple questions use Will + subject + base verb.";
@@ -593,6 +595,9 @@ function makeFormQuestion(tenseKey) {
     question: `Make a ${TENSES[tenseKey]} question: ${prompt}`,
     subjectText: subjLower,
     baseVerb: verb.base,
+    subject,
+    verb,
+    timePhrase: phrase,
     answer,
     acceptable: [answer],
     explanation,
@@ -1004,15 +1009,146 @@ function makeSentenceOrderQuestion(tenseKey) {
     sig: `sentenceOrder|${source.sig}` };
 }
 
-const DRILL_QUESTION_TYPES = ["mcq", "fill", "correction", "formQuestion", "sentenceOrder"];
-const QUESTION_TYPES = ["mcq", "fill", "correction", "formQuestion", "sentenceOrder", "comprehension"];
-const RANDOM_QUESTION_TYPES = ["mcq", "fill", "correction", "formQuestion", "sentenceOrder", "mcq", "fill", "correction", "comprehension"];
+const QUESTION_TYPES = ["toNegative", "toPositive", "toQuestion"];
+const TRANSFORMATION_PATTERNS = [
+  { type: "toNegative", sourceForm: "positive" },
+  { type: "toPositive", sourceForm: "negative" },
+  { type: "toQuestion", sourceForm: "positive" },
+  { type: "toQuestion", sourceForm: "negative" },
+];
 
-function buildQuestion(tenseKey, type) {
-  if (type === "comprehension") return makeComprehensionQuestion(tenseKey);
-  if (type === "formQuestion") return makeFormQuestion(tenseKey);
-  if (type === "sentenceOrder") return makeSentenceOrderQuestion(tenseKey);
-  return TENSE_BUILDERS[tenseKey](type);
+const TRANSFORMATION_RULES = {
+  presentSimple: {
+    toPositive: "Use the base verb, or the he/she/it form for a singular subject.",
+    toNegative: "Use do/does + not + the base verb.",
+    toQuestion: "Use Do/Does + subject + the base verb.",
+  },
+  presentContinuous: {
+    toPositive: "Use am/is/are + verb-ing.",
+    toNegative: "Use am/is/are + not + verb-ing.",
+    toQuestion: "Use Am/Is/Are + subject + verb-ing.",
+  },
+  pastSimple: {
+    toPositive: "Use the past form of the verb.",
+    toNegative: "Use did + not + the base verb.",
+    toQuestion: "Use Did + subject + the base verb.",
+  },
+  pastContinuous: {
+    toPositive: "Use was/were + verb-ing.",
+    toNegative: "Use was/were + not + verb-ing.",
+    toQuestion: "Use Was/Were + subject + verb-ing.",
+  },
+  futureSimple: {
+    toPositive: "Use will + the base verb.",
+    toNegative: "Use will + not + the base verb.",
+    toQuestion: "Use Will + subject + the base verb.",
+  },
+  presentPerfect: {
+    toPositive: "Use have/has + the past participle.",
+    toNegative: "Use have/has + not + the past participle.",
+    toQuestion: "Use Have/Has + subject + the past participle.",
+  },
+  pastPerfect: {
+    toPositive: "Use had + the past participle.",
+    toNegative: "Use had + not + the past participle.",
+    toQuestion: "Use Had + subject + the past participle.",
+  },
+};
+
+function makeTransformationQuestion(tenseKey, type, sourceForm) {
+  if (!TRANSFORMATION_PATTERNS.some((pattern) => pattern.type === type && pattern.sourceForm === sourceForm)) {
+    throw new Error(`Unsupported transformation: ${sourceForm} to ${type}`);
+  }
+  if (!Object.prototype.hasOwnProperty.call(TENSES, tenseKey)) {
+    throw new Error(`Unsupported tense: ${tenseKey}`);
+  }
+
+  const original = makeFormQuestion(tenseKey);
+  const { subject, verb } = original;
+  const ending = `${complementFor(verb)} ${original.timePhrase}`;
+  let auxiliary;
+  let positiveAuxiliary = "";
+  let positiveVerb;
+  let otherVerb;
+  let wrongVerb;
+  let wrongAuxiliary;
+
+  if (tenseKey === "presentSimple") {
+    auxiliary = subject.cat.doAux;
+    positiveVerb = subject.cat.verbForm(verb);
+    otherVerb = verb.base;
+    wrongVerb = type === "toPositive" && subject.cat === CAT_S3 ? verb.base : verb.s;
+    wrongAuxiliary = auxiliary === "does" ? "do" : "does";
+  } else if (tenseKey === "pastSimple") {
+    auxiliary = "did";
+    positiveVerb = verb.past;
+    otherVerb = verb.base;
+    wrongVerb = type === "toPositive" ? verb.base : verb.past;
+    wrongAuxiliary = "does";
+  } else {
+    if (tenseKey === "presentContinuous") {
+      auxiliary = subject.cat.be;
+      otherVerb = verb.ing;
+      wrongVerb = verb.base;
+      wrongAuxiliary = auxiliary === "is" ? "are" : "is";
+    } else if (tenseKey === "pastContinuous") {
+      auxiliary = subject.cat.wasWere;
+      otherVerb = verb.ing;
+      wrongVerb = verb.base;
+      wrongAuxiliary = auxiliary === "was" ? "were" : "was";
+    } else if (tenseKey === "futureSimple") {
+      auxiliary = "will";
+      otherVerb = verb.base;
+      wrongVerb = verb.s;
+      wrongAuxiliary = "does";
+    } else {
+      auxiliary = tenseKey === "pastPerfect" ? "had" : subject.cat === CAT_S3 ? "has" : "have";
+      otherVerb = verb.participle;
+      wrongVerb = verb.ing;
+      wrongAuxiliary = auxiliary === "has" ? "have" : "has";
+    }
+    positiveAuxiliary = auxiliary;
+    positiveVerb = otherVerb;
+  }
+
+  const contractions = {
+    do: "don't", does: "doesn't", did: "didn't", is: "isn't", are: "aren't",
+    was: "wasn't", were: "weren't", will: "won't", have: "haven't",
+    has: "hasn't", had: "hadn't",
+  };
+  const positive = `${subject.text} ${positiveAuxiliary ? `${positiveAuxiliary} ` : ""}${positiveVerb}${ending}.`;
+  const negativeLong = `${subject.text} ${auxiliary} not ${otherVerb}${ending}.`;
+  const negativeShort = auxiliary === "am"
+    ? `I'm not ${otherVerb}${ending}.`
+    : `${subject.text} ${contractions[auxiliary]} ${otherVerb}${ending}.`;
+  const negativeForms = [negativeShort, negativeLong];
+  const answer = type === "toPositive" ? positive : type === "toNegative" ? negativeShort : original.answer;
+  const acceptable = type === "toNegative" ? negativeForms : [answer];
+  const source = sourceForm === "positive" ? positive : randomChoice(negativeForms);
+  const subjectLength = subject.text.split(/\s+/).length;
+  const verbIndex = type === "toQuestion"
+    ? subjectLength + 1
+    : subjectLength + (type === "toNegative" || positiveAuxiliary ? 1 : 0);
+  const wrongVerbAnswer = mutateWord(answer, verbIndex, wrongVerb);
+  const wrongAuxiliaryAnswer = type === "toQuestion"
+    ? mutateWord(answer, 0, wrongAuxiliary)
+    : type === "toNegative"
+      ? mutateWord(negativeLong, subjectLength, wrongAuxiliary)
+      : positiveAuxiliary ? mutateWord(answer, subjectLength, wrongAuxiliary) : null;
+
+  return {
+    tense: tenseKey,
+    type,
+    sourceForm,
+    question: source,
+    subjectText: original.subjectText,
+    baseVerb: verb.base,
+    answer,
+    acceptable,
+    options: uniq([...acceptable, wrongVerbAnswer, ...(wrongAuxiliaryAnswer ? [wrongAuxiliaryAnswer] : [])]),
+    explanation: `${sourceForm === "negative" ? "Remove the negative first. " : ""}${TRANSFORMATION_RULES[tenseKey][type]}`,
+    sig: `${type}|${sourceForm}|${original.sig}`,
+  };
 }
 
 function sentenceWords(sentence) {
@@ -1063,7 +1199,7 @@ function makeSentenceAnswer(question, answer) {
     return capitalizeFirst(sentence).replace(/\bI\s+'m\b/g, "I'm");
   }
 
-  if (["correction", "formQuestion", "sentenceOrder"].includes(question.type)) {
+  if (["correction", "formQuestion", "sentenceOrder", ...QUESTION_TYPES].includes(question.type)) {
     return answer;
   }
   throw new Error(`Unsupported question type: ${question.type}`);
@@ -1111,26 +1247,28 @@ function prepareSentenceQuestion(question) {
 // tenseFilter is kept for flexibility; the app passes null so every session is mixed.
 function generateQuestions(tenseFilter, count, options = {}) {
   const tenseKeys = tenseFilter ? [tenseFilter] : Object.keys(TENSES);
-  const focus = options.focus || null;
+  if (tenseKeys.some((tense) => !Object.prototype.hasOwnProperty.call(TENSES, tense))) {
+    throw new Error(`Unsupported tense: ${tenseFilter}`);
+  }
+  const focus = options.focus && tenseKeys.includes(options.focus.tense) && QUESTION_TYPES.includes(options.focus.type)
+    ? options.focus : null;
   const seen = new Set();
   const result = [];
   const planned = [];
   const maxAttempts = count * 80;
   let attempts = 0;
+  const patterns = shuffleArray(TRANSFORMATION_PATTERNS);
 
-  if (!tenseFilter) {
-    planned.push({ tenseKey: "presentPerfect", type: "fill" });
-    planned.push({ tenseKey: "pastSimple", type: "comprehension", material: "pumpkin" });
-    planned.push({ tenseKey: "presentPerfect", type: "sentenceOrder" });
-    const remainingTypes = shuffleArray(["mcq", "correction", "formQuestion"]);
-    tenseKeys.filter((tenseKey) => tenseKey !== "presentPerfect" && tenseKey !== "pastSimple")
-      .forEach((tenseKey) => planned.push({ tenseKey, type: remainingTypes.shift() || randomChoice(DRILL_QUESTION_TYPES) }));
-    if (focus && tenseKeys.includes(focus.tense) && QUESTION_TYPES.includes(focus.type)) {
-      planned.push({ tenseKey: focus.tense, type: focus.type });
-    }
+  if (tenseFilter) {
+    patterns.forEach((pattern) => planned.push({ tenseKey: tenseFilter, ...pattern }));
+  } else {
+    shuffleArray(tenseKeys).forEach((tenseKey, index) => {
+      planned.push({ tenseKey, ...patterns[index % patterns.length] });
+    });
   }
-
-  const maxComprehension = count >= 18 ? 3 : 2;
+  if (focus) {
+    planned.push({ tenseKey: focus.tense, ...randomChoice(patterns.filter((pattern) => pattern.type === focus.type)) });
+  }
   const maxFocused = Math.floor(count * 0.55);
   let focusedCount = 0;
 
@@ -1139,21 +1277,17 @@ function generateQuestions(tenseFilter, count, options = {}) {
     const next = planned.shift();
     const canUseFocus = focus && focusedCount < maxFocused && Math.random() < 0.7;
     const tenseKey = next ? next.tenseKey : canUseFocus ? focus.tense : randomChoice(tenseKeys);
-    let type = next ? next.type : canUseFocus ? focus.type : randomChoice(RANDOM_QUESTION_TYPES);
-    if (type === "comprehension" && result.filter((q) => q.type === "comprehension").length >= maxComprehension) {
-      type = randomChoice(DRILL_QUESTION_TYPES);
+    const pattern = next || randomChoice(canUseFocus ? patterns.filter((item) => item.type === focus.type) : patterns);
+    const q = makeTransformationQuestion(tenseKey, pattern.type, pattern.sourceForm);
+    if (seen.has(q.sig)) {
+      if (next) planned.unshift(next);
+      continue;
     }
-    const q = next?.material === "pumpkin"
-      ? makeComprehensionQuestion("pastSimple", "pumpkin")
-      : buildQuestion(tenseKey, type);
-    if (q.type === "fill" || q.type === "formQuestion") {
-      q.options = makeSelectableOptions(q);
-    }
-    if (seen.has(q.sig)) continue;
     seen.add(q.sig);
     delete q.sig;
     result.push(prepareSentenceQuestion(q));
     if (focus && q.tense === focus.tense && q.type === focus.type) focusedCount += 1;
   }
+  if (result.length !== count) throw new Error(`Could not generate ${count} unique transformations.`);
   return result;
 }

@@ -12,9 +12,9 @@ seededMath.random = () => {
 };
 const context = vm.createContext({ Math: seededMath });
 const generator = vm.runInContext(`${readFileSync(join(__dirname, "questions.js"), "utf8")}
-  ({ TENSES, QUESTION_TYPES, VERBS, LESSON_VERBS, READING_PASSAGES,
+  ({ TENSES, QUESTION_TYPES, SUBJECTS, VERBS, LESSON_VERBS, READING_PASSAGES,
     generateQuestions, makePresentPerfect, makeFormQuestion, makeSentenceOrderQuestion,
-    makeSentenceAnswer, prepareSentenceQuestion, sentenceWords });`, context);
+    makeTransformationQuestion, makeSentenceAnswer, prepareSentenceQuestion, sentenceWords });`, context);
 
 function validateChoices(question) {
   assert.ok(question.options.includes(question.answer));
@@ -64,7 +64,7 @@ test("Present Perfect keeps irregular participles separate from simple past", ()
   assert.equal(generator.LESSON_VERBS.find((verb) => verb.base === "dig").participle, "dug");
 });
 
-test("mixed sessions retain all tenses and include both supplied learning themes", () => {
+test("mixed sessions contain only transformations and cover every tense and direction", () => {
   for (let iteration = 0; iteration < 250; iteration++) {
     for (const count of [15, 18]) {
       const questions = generator.generateQuestions(null, count);
@@ -75,15 +75,132 @@ test("mixed sessions retain all tenses and include both supplied learning themes
       for (const type of generator.QUESTION_TYPES) {
         assert.ok(questions.some((question) => question.type === type), type);
       }
-      assert.ok(questions.some((question) => question.material === "pumpkin"));
-      assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "fill"));
-      assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "sentenceOrder"));
+      for (const [type, sourceForm] of [
+        ["toNegative", "positive"], ["toPositive", "negative"],
+        ["toQuestion", "positive"], ["toQuestion", "negative"],
+      ]) {
+        assert.ok(questions.some((question) => question.type === type && question.sourceForm === sourceForm));
+      }
       questions.forEach((question) => {
+        assert.ok(generator.QUESTION_TYPES.includes(question.type));
+        assert.match(question.question, /\.$/);
+        assert.notEqual(
+          question.question.toLowerCase().replace(/[.!?]$/, ""),
+          question.sentenceAnswer.toLowerCase().replace(/[.!?]$/, "")
+        );
+        assert.equal(question.sentenceAnswer.endsWith("?"), question.type === "toQuestion");
         validateChoices(question);
         validateSentence(question);
       });
     }
   }
+});
+
+function makeSwimTransformation(tense, type, sourceForm, subject) {
+  const subjectIndex = generator.SUBJECTS.findIndex((item) => item.text === subject);
+  const verbIndex = generator.LESSON_VERBS.findIndex((item) => item.base === "swim");
+  assert.ok(subjectIndex >= 0 && verbIndex >= 0);
+  const previousRandom = seededMath.random;
+  let call = 0;
+  seededMath.random = () => {
+    call += 1;
+    if (call === 1) return (subjectIndex + 0.5) / generator.SUBJECTS.length;
+    if (call === 2) return 0;
+    if (call === 3) return (verbIndex + 0.5) / generator.LESSON_VERBS.length;
+    return 0;
+  };
+  try {
+    return generator.makeTransformationQuestion(tense, type, sourceForm);
+  } finally {
+    seededMath.random = previousRandom;
+  }
+}
+
+test("each tense transforms positive and negative sentences with correct agreement and irregular forms", () => {
+  const cases = [
+    ["presentSimple", "every day", [
+      ["She swims", "She doesn't swim", "She does not swim", "Does she swim"],
+      ["I swim", "I don't swim", "I do not swim", "Do I swim"],
+      ["They swim", "They don't swim", "They do not swim", "Do they swim"],
+    ]],
+    ["presentContinuous", "right now", [
+      ["She is swimming", "She isn't swimming", "She is not swimming", "Is she swimming"],
+      ["I am swimming", "I'm not swimming", "I am not swimming", "Am I swimming"],
+      ["They are swimming", "They aren't swimming", "They are not swimming", "Are they swimming"],
+    ]],
+    ["pastSimple", "yesterday", [
+      ["She swam", "She didn't swim", "She did not swim", "Did she swim"],
+      ["I swam", "I didn't swim", "I did not swim", "Did I swim"],
+      ["They swam", "They didn't swim", "They did not swim", "Did they swim"],
+    ]],
+    ["pastContinuous", "when the phone rang", [
+      ["She was swimming", "She wasn't swimming", "She was not swimming", "Was she swimming"],
+      ["I was swimming", "I wasn't swimming", "I was not swimming", "Was I swimming"],
+      ["They were swimming", "They weren't swimming", "They were not swimming", "Were they swimming"],
+    ]],
+    ["futureSimple", "tomorrow", [
+      ["She will swim", "She won't swim", "She will not swim", "Will she swim"],
+      ["I will swim", "I won't swim", "I will not swim", "Will I swim"],
+      ["They will swim", "They won't swim", "They will not swim", "Will they swim"],
+    ]],
+    ["presentPerfect", "today", [
+      ["She has swum", "She hasn't swum", "She has not swum", "Has she swum"],
+      ["I have swum", "I haven't swum", "I have not swum", "Have I swum"],
+      ["They have swum", "They haven't swum", "They have not swum", "Have they swum"],
+    ]],
+    ["pastPerfect", "before the visitors arrived", [
+      ["She had swum", "She hadn't swum", "She had not swum", "Had she swum"],
+      ["I had swum", "I hadn't swum", "I had not swum", "Had I swum"],
+      ["They had swum", "They hadn't swum", "They had not swum", "Had they swum"],
+    ]],
+  ];
+
+  for (const [tense, time, subjects] of cases) {
+    for (const [index, [positive, negative, expanded, question]] of subjects.entries()) {
+      const subject = ["She", "I", "They"][index];
+      const sentence = (prefix, punctuation = ".") => `${prefix} across the pool ${time}${punctuation}`;
+      const toNegative = makeSwimTransformation(tense, "toNegative", "positive", subject);
+      assert.equal(toNegative.question, sentence(positive));
+      assert.equal(toNegative.answer, sentence(negative));
+      assert.deepEqual([...toNegative.acceptable], [sentence(negative), sentence(expanded)]);
+      const toPositive = makeSwimTransformation(tense, "toPositive", "negative", subject);
+      assert.equal(toPositive.question, sentence(negative));
+      assert.equal(toPositive.answer, sentence(positive));
+      for (const sourceForm of ["positive", "negative"]) {
+        const toQuestion = makeSwimTransformation(tense, "toQuestion", sourceForm, subject);
+        assert.equal(toQuestion.question, sentence(sourceForm === "positive" ? positive : negative));
+        assert.equal(toQuestion.answer, sentence(question, "?"));
+        validateSentence(generator.prepareSentenceQuestion(toQuestion));
+      }
+      validateSentence(generator.prepareSentenceQuestion(toNegative));
+      validateSentence(generator.prepareSentenceQuestion(toPositive));
+    }
+  }
+});
+
+test("compound subjects keep correct agreement and name capitalization", () => {
+  const singular = makeSwimTransformation("presentSimple", "toQuestion", "positive", "My sister");
+  assert.equal(singular.question, "My sister swims across the pool every day.");
+  assert.equal(singular.answer, "Does my sister swim across the pool every day?");
+  validateSentence(generator.prepareSentenceQuestion(singular));
+
+  const plural = makeSwimTransformation("presentPerfect", "toNegative", "positive", "Tom and Anna");
+  assert.equal(plural.question, "Tom and Anna have swum across the pool today.");
+  assert.equal(plural.answer, "Tom and Anna haven't swum across the pool today.");
+  assert.ok(plural.acceptable.includes("Tom and Anna have not swum across the pool today."));
+  validateSentence(generator.prepareSentenceQuestion(plural));
+
+  const question = makeSwimTransformation("presentPerfect", "toQuestion", "negative", "Tom and Anna");
+  assert.equal(question.answer, "Have Tom and Anna swum across the pool today?");
+});
+
+test("negative sources include both contracted and expanded forms", () => {
+  const questions = [];
+  for (let iteration = 0; iteration < 20; iteration++) {
+    questions.push(...generator.generateQuestions(null, 15).filter((question) => question.sourceForm === "negative"));
+  }
+  assert.ok(questions.some((question) => /\b(?:do|does|did|am|is|are|was|were|will|have|has|had) not\b/.test(question.question)));
+  assert.ok(questions.some((question) => /(?:n't|'m)\b/.test(question.question)));
 });
 
 test("Present Perfect drills use correct agreement, participles and time references", () => {
@@ -162,20 +279,18 @@ test("Past Perfect expresses an action before a second past event", () => {
     assert.ok(questions.every((question) => question.tense === "pastPerfect"));
     for (const question of questions) {
       validateChoices(question);
-      if (question.type !== "comprehension") {
-        assert.match(question.answer.toLowerCase(), /\bhad(?:n't)? /);
-        assert.ok(`${question.question || ""} ${question.answer}`.includes("before the visitors arrived"));
-      }
+      assert.match(question.answer.toLowerCase(), /\bhad(?:n't)? /);
+      assert.ok(`${question.question} ${question.answer}`.includes("before the visitors arrived"));
     }
   }
 });
 
-test("adaptive Present Perfect practice keeps its tense and valid reading coverage", () => {
+test("adaptive practice focuses only on valid transformation types", () => {
   let focusedCount = 0;
   for (let iteration = 0; iteration < 50; iteration++) {
-    const questions = generator.generateQuestions(null, 15, { focus: { tense: "presentPerfect", type: "correction" } });
-    focusedCount += questions.filter((question) => question.tense === "presentPerfect" && question.type === "correction").length;
-    assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "correction"));
+    const questions = generator.generateQuestions(null, 15, { focus: { tense: "presentPerfect", type: "toQuestion" } });
+    focusedCount += questions.filter((question) => question.tense === "presentPerfect" && question.type === "toQuestion").length;
+    assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "toQuestion"));
   }
   assert.ok(focusedCount > 100, "Short mixed quizzes must leave room for adaptive practice");
   for (const type of generator.QUESTION_TYPES) {
@@ -186,5 +301,6 @@ test("adaptive Present Perfect practice keeps its tense and valid reading covera
       questions.forEach(validateChoices);
     }
   }
-  assert.ok(generator.READING_PASSAGES.some((passage) => passage.passage.includes("golden sand")));
+  const oldFocus = generator.generateQuestions(null, 15, { focus: { tense: "presentPerfect", type: "correction" } });
+  assert.ok(oldFocus.every((question) => generator.QUESTION_TYPES.includes(question.type)));
 });

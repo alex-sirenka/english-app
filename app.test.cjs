@@ -46,6 +46,11 @@ class Element {
     this.html = value;
   }
 
+  get innerHTML() {
+    if (this.html !== undefined) return this.html;
+    return this.textContent.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -106,9 +111,14 @@ class Element {
   }
 }
 
-function createApp(questions) {
+function createApp(questions, initialStats = {}) {
   const elements = new Map();
   const timers = [];
+  let storedStats = JSON.stringify(initialStats);
+  const localStorage = {
+    getItem: () => storedStats,
+    setItem: (key, value) => { storedStats = value; },
+  };
   const document = {
     body: new Element("body"),
     target: null,
@@ -130,7 +140,7 @@ function createApp(questions) {
     scrollBy() {},
     setTimeout: (callback) => timers.push(callback),
   };
-  const context = vm.createContext({ document, window });
+  const context = vm.createContext({ document, window, localStorage });
   vm.runInContext(readFileSync(join(__dirname, "questions.js"), "utf8"), context);
   const source = readFileSync(join(__dirname, "app.js"), "utf8");
   const app = vm.runInContext(`${source}
@@ -141,8 +151,11 @@ function createApp(questions) {
       },
       pending: () => state.pendingAnswer,
       answers: () => state.answers,
+      focus: getAdaptiveFocus,
+      recordStats: recordLearningStats,
+      stats: () => JSON.parse(localStorage.getItem(LEARNING_STATS_KEY)),
     });`, context);
-  app.start(questions);
+  if (questions.length) app.start(questions);
   return { app, elements, document, flushTimers: () => timers.splice(0).forEach((timer) => timer()) };
 }
 
@@ -159,20 +172,22 @@ function selectWord(bank, word) {
 
 test("sentence building handles repeated words and continues to another question type", () => {
   const order = {
-    type: "sentenceOrder",
-    question: "Put the words in order",
+    tense: "presentSimple",
+    type: "toPositive",
+    question: "She does not have a cat and a dog.",
     words: ["a", "dog", "She", "has", "cat", "and", "a"],
     sentenceAnswer: "She has a cat and a dog.",
     sentenceAcceptable: ["She has a cat and a dog."],
     answerWordCounts: [7],
   };
   const choice = {
-    type: "mcq",
-    question: "She ___ every day.",
-    words: ["walk", "day", "She", "walks", "every"],
-    sentenceAnswer: "She walks every day.",
-    sentenceAcceptable: ["She walks every day."],
-    answerWordCounts: [4],
+    tense: "presentSimple",
+    type: "toNegative",
+    question: "She walks every day.",
+    words: ["walk", "day", "She", "walks", "every", "doesn't"],
+    sentenceAnswer: "She doesn't walk every day.",
+    sentenceAcceptable: ["She doesn't walk every day."],
+    answerWordCounts: [5],
   };
   const { app, elements } = createApp([order, choice]);
   const area = elements.get("answer-area");
@@ -193,7 +208,7 @@ test("sentence building handles repeated words and continues to another question
   assert.equal(next.disabled, true);
   assert.equal(area.querySelectorAll(".option-btn").length, 0);
   const nextBank = area.querySelectorAll(".word-bank")[0];
-  for (const word of ["She", "walks", "every", "day"]) selectWord(nextBank, word);
+  for (const word of ["She", "doesn't", "walk", "every", "day"]) selectWord(nextBank, word);
   assert.equal(next.disabled, false);
   assert.equal(app.pending().isCorrect, true);
   assert.equal(wordButtons(nextBank).length, 1);
@@ -201,8 +216,9 @@ test("sentence building handles repeated words and continues to another question
 
 test("removing and clearing words updates completion and scoring", () => {
   const question = {
-    type: "sentenceOrder",
-    question: "Put the words in order",
+    tense: "presentSimple",
+    type: "toPositive",
+    question: "I do not run quickly.",
     words: ["run", "i", "quickly"],
     sentenceAnswer: "I run quickly!",
     sentenceAcceptable: ["I run quickly!"],
@@ -239,8 +255,9 @@ test("removing and clearing words updates completion and scoring", () => {
 
 test("dragging moves, inserts, reorders and returns tiles without a following click", () => {
   const question = {
-    type: "sentenceOrder",
-    question: "Put the words in order",
+    tense: "presentSimple",
+    type: "toPositive",
+    question: "She does not have a map.",
     words: ["map", "She", "a", "has"],
     sentenceAnswer: "She has a map.",
     sentenceAcceptable: ["She has a map."],
@@ -281,34 +298,47 @@ test("dragging moves, inserts, reorders and returns tiles without a following cl
   assert.equal(app.pending().isCorrect, true);
 });
 
-test("all question types render sentence tiles instead of answer options", () => {
-  for (const type of ["mcq", "fill", "correction", "formQuestion", "sentenceOrder", "comprehension"]) {
+test("each transformation renders its source, instruction, tiles, and review", () => {
+  const cases = [
+    ["toPositive", "She does not have a map.", "She has a map.", ["She", "has", "a", "map"], "Make this sentence positive"],
+    ["toNegative", "She has a map.", "She doesn't have a map.", ["She", "doesn't", "have", "a", "map"], "Make this sentence negative"],
+    ["toQuestion", "She doesn't have a map.", "Does she have a map?", ["Does", "she", "have", "a", "map"], "Make a positive question"],
+  ];
+  for (const [type, source, answer, words, instruction] of cases) {
     const question = {
+      tense: "presentSimple",
       type,
-      question: "Question prompt",
-      brokenSentence: "She have a map.",
-      passage: "She has a map.",
-      words: ["a", "She", "map", "has", "have"],
-      sentenceAnswer: "She has a map.",
-      sentenceAcceptable: ["She has a map."],
-      answerWordCounts: [4],
+      question: source,
+      words,
+      sentenceAnswer: answer,
+      sentenceAcceptable: [answer],
+      answerWordCounts: [words.length],
+      explanation: "Use the requested form.",
     };
     const { app, elements } = createApp([question]);
     const area = elements.get("answer-area");
     const bank = area.querySelectorAll(".word-bank")[0];
     assert.ok(bank, type);
     assert.equal(area.querySelectorAll(".option-btn").length, 0, type);
-    assert.equal(area.querySelectorAll(".passage-card").length, type === "comprehension" ? 1 : 0);
-    for (const word of ["She", "has", "a", "map"]) selectWord(bank, word);
+    assert.equal(area.querySelectorAll(".passage-card").length, 0);
+    assert.equal(elements.get("question-text").textContent, source);
+    assert.ok(elements.get("question-instruction").textContent.includes(instruction));
+    assert.ok(elements.get("question-instruction").textContent.includes("Present Simple"));
+    for (const word of words) selectWord(bank, word);
     assert.equal(elements.get("next-btn").disabled, false, type);
     assert.equal(app.pending().isCorrect, true, type);
+    elements.get("next-btn").click();
+    const review = elements.get("results-review").children[0].html;
+    assert.ok(review.includes(instruction));
+    assert.ok(review.includes(source));
   }
 });
 
 test("extra words and accepted long forms are scored as complete sentences", () => {
   const question = {
-    type: "fill",
-    question: "She ___ (not / run).",
+    tense: "presentSimple",
+    type: "toNegative",
+    question: "She runs.",
     words: ["She", "doesn't", "run", "does", "not", "runs"],
     sentenceAnswer: "She doesn't run.",
     sentenceAcceptable: ["She doesn't run.", "She does not run."],
@@ -334,8 +364,9 @@ test("extra words and accepted long forms are scored as complete sentences", () 
 
 test("a complete incorrect answer can have a different word count", () => {
   const question = {
-    type: "mcq",
-    question: "She ___ right now.",
+    tense: "presentContinuous",
+    type: "toPositive",
+    question: "She isn't swimming right now.",
     words: ["She", "is", "swimming", "swims", "right", "now"],
     sentenceAnswer: "She is swimming right now.",
     sentenceAcceptable: ["She is swimming right now."],
@@ -347,4 +378,21 @@ test("a complete incorrect answer can have a different word count", () => {
   assert.equal(elements.get("next-btn").disabled, false);
   assert.equal(app.pending().givenAnswer, "She swims right now");
   assert.equal(app.pending().isCorrect, false);
+});
+
+test("adaptive focus ignores old exercise statistics without deleting them", () => {
+  const oldHistory = [false, false, false, false, false];
+  const legacyOnly = createApp([], { "pastSimple|comprehension": oldHistory });
+  assert.equal(legacyOnly.app.focus(), null);
+
+  const { app } = createApp([], {
+    "pastSimple|comprehension": oldHistory,
+    "invalidTense|toNegative": oldHistory,
+    "presentPerfect|toQuestion": [false, false, false, true],
+  });
+  assert.equal(app.focus().tense, "presentPerfect");
+  assert.equal(app.focus().type, "toQuestion");
+  app.recordStats([{ question: { tense: "presentPerfect", type: "toQuestion" }, isCorrect: true }]);
+  assert.deepEqual(Array.from(app.stats()["pastSimple|comprehension"]), oldHistory);
+  assert.deepEqual(Array.from(app.stats()["presentPerfect|toQuestion"]), [false, false, false, true, true]);
 });

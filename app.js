@@ -28,12 +28,15 @@ const restartBtn = document.getElementById("restart-btn");
 let state = null;
 
 const TYPE_LABELS = {
-  mcq: "choose the correct word",
-  fill: "choose the verb form for the gap",
-  correction: "sentence correction",
-  formQuestion: "forming a question",
-  comprehension: "reading comprehension",
-  sentenceOrder: "sentence word order",
+  toNegative: "making negative sentences",
+  toPositive: "making positive sentences",
+  toQuestion: "forming questions",
+};
+
+const TYPE_INSTRUCTIONS = {
+  toNegative: "Make this sentence negative",
+  toPositive: "Make this sentence positive",
+  toQuestion: "Make a positive question from this sentence",
 };
 
 function normalize(text) {
@@ -72,6 +75,7 @@ function getAdaptiveFocus() {
   Object.entries(stats).forEach(([key, history]) => {
     if (!Array.isArray(history) || history.length < MIN_ATTEMPTS_FOR_FOCUS) return;
     const [tense, type] = key.split("|");
+    if (!Object.prototype.hasOwnProperty.call(TENSES, tense) || !QUESTION_TYPES.includes(type)) return;
     const total = history.length;
     const correct = history.filter(Boolean).length;
     const rate = correct / total;
@@ -145,6 +149,13 @@ function showScreen(screen) {
   screen.classList.remove("hidden");
 }
 
+function instructionFor(question) {
+  if (!TYPE_INSTRUCTIONS[question.type] || !Object.prototype.hasOwnProperty.call(TENSES, question.tense)) {
+    throw new Error(`Unsupported transformation: ${question.tense} / ${question.type}`);
+  }
+  return `${TENSES[question.tense]}: ${TYPE_INSTRUCTIONS[question.type]}`;
+}
+
 function renderQuestion() {
   const q = state.questions[state.index];
   quizTitleEl.textContent = state.title;
@@ -155,26 +166,9 @@ function renderQuestion() {
   nextBtn.textContent = state.index === state.questions.length - 1 ? "Finish 🏁" : "Next ➡";
   answerAreaEl.innerHTML = "";
 
-  const instructions = {
-    mcq: "Build the sentence with the correct word",
-    fill: "Build the sentence with the correct verb form",
-    correction: "Build the corrected sentence",
-    formQuestion: "Build the correctly formed question",
-    sentenceOrder: "Arrange the words into a sentence",
-    comprehension: "Read and build your answer",
-  };
-  if (!instructions[q.type]) throw new Error(`Unsupported question type: ${q.type}`);
-  questionInstructionEl.textContent = instructions[q.type];
-  questionTextEl.textContent = q.type === "correction" ? `"${q.brokenSentence}"` : q.question;
-  if (q.type === "comprehension") renderPassage(q.passage);
+  questionInstructionEl.textContent = instructionFor(q);
+  questionTextEl.textContent = q.question;
   renderWordOrder(q.words, q.sentenceAcceptable, q.answerWordCounts);
-}
-
-function renderPassage(text) {
-  const passage = document.createElement("div");
-  passage.className = "passage-card";
-  passage.textContent = text;
-  answerAreaEl.appendChild(passage);
 }
 
 function renderWordOrder(words, acceptableAnswers, answerLengths) {
@@ -464,7 +458,7 @@ function showResults() {
     const item = document.createElement("div");
     item.className = `review-item ${a.isCorrect ? "" : "incorrect"}`.trim();
 
-    const questionLabel = q.type === "correction" ? q.brokenSentence : q.question;
+    const questionLabel = `${instructionFor(q)}: ${q.question}`;
 
     item.innerHTML = `
       <div class="review-question">${i + 1}. ${a.isCorrect ? "✅" : "❌"} ${escapeHtml(

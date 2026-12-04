@@ -8,7 +8,7 @@ The generator keeps the original beach vocabulary and five tenses, and adds:
 
 - Vocabulary from the supplied *Winnie's Amazing Pumpkin* book by Valerie Thomas and Korky Paul: vegetables, gardening, cooking, magic, the farmers' market, a beanstalk, and the pumpkin helicopter.
 - Past Simple for story events, Past Continuous for ongoing past actions, and Past Perfect for an event completed before another past event (the pumpkin had broken away from its vine).
-- Present Perfect statements, negatives, questions, participles, gap completion, and sentence-order practice based on the two supplied Wordwall activities.
+- Present Perfect statements, negatives, questions, and participles based on the two supplied Wordwall activities.
 
 Sources:
 
@@ -18,9 +18,9 @@ Sources:
 
 The anagram source's "has swam" is corrected to "has swum". The verb table stores simple past and past participles separately. "Gotten" follows the American English form used in the gap-completion source.
 
-Reading passages are short original summaries or grammar adaptations, not transcriptions. Present Perfect readings adapt the book's situations for practice; the original story is primarily past-tense narration. Recipe imperatives and occasional modal expressions are context, not additional tense categories.
+Each mixed quiz/test covers all seven tenses through sentence transformations. Turn a positive sentence into a negative one, turn a negative into a positive, or make a positive question from either form, without changing the tense. For example, "She plays football" becomes "She doesn't play football" or "Does she play football?" Standalone reading-comprehension questions are not included.
 
-Each mixed quiz/test retains seven-tense coverage and the original exercise types, including Present Perfect gap completion, sentence ordering, and a book-based reading question. Every answer is built as a full sentence or question from a shuffled word bank. Drag words into place or select them; drag selected words to reorder them, select one to return it, or use Clear to start again. The word count is shown, and some exercises include extra words. Accepted alternative verb forms can require different word counts. Answers are checked without regard to capitalization or final punctuation. New vocabulary is favoured without removing earlier vocabulary. Adaptive practice also supports the added tenses and exercise type.
+Build each answer from a shuffled word bank. Drag words into place or select them; drag selected words to reorder them, select one to return it, or use Clear to start again. The word count is shown, and some words are extra. Contracted and uncontracted negatives are accepted and can require different word counts. Answers are checked without regard to capitalization or final punctuation. New vocabulary is favoured without removing earlier vocabulary. Adaptive practice focuses on transformation types; statistics for the former exercise types remain stored but are not used to select a focus.
 
 ## Verification
 
@@ -32,6 +32,6 @@ node --check questions.js
 node --check app.js
 ```
 
-Tests cover participles, subject agreement, 500 seeded mixed sessions, sentence-building tiles and scoring, Past Perfect, adaptive Present Perfect practice, reading coverage, and valid answer choices.
+Tests cover transformations in all tenses, participles, subject agreement, contracted and uncontracted negatives, seeded mixed sessions, sentence-building tiles and scoring, and adaptive practice.
 
-Browser verification covered a complete 18-question challenge, correct scoring and review, mouse and touch dragging, keyboard controls, and mobile layouts for the exercise types.
+Browser verification covered a complete 18-question challenge, scoring and review, mouse and touch dragging, keyboard controls, and a mobile layout.
