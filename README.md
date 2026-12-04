@@ -20,7 +20,7 @@ The anagram source's "has swam" is corrected to "has swum". The verb table store
 
 Reading passages are short original summaries or grammar adaptations, not transcriptions. Present Perfect readings adapt the book's situations for practice; the original story is primarily past-tense narration. Recipe imperatives and occasional modal expressions are context, not additional tense categories.
 
-Each mixed quiz/test retains seven-tense coverage and the original exercise types, adds sentence ordering with a shuffled word bank, and includes Present Perfect gap completion, Present Perfect ordering, and a book-based reading question. Select words to build the sentence, select a chosen word to return it, or use Clear to start again. All words must be used before continuing. Answers are checked against the intended sentence without regard to capitalization or final punctuation. New vocabulary is favoured without removing earlier vocabulary. Adaptive practice also supports the added tenses and exercise type.
+Each mixed quiz/test retains seven-tense coverage and the original exercise types, including Present Perfect gap completion, sentence ordering, and a book-based reading question. Every answer is built as a full sentence or question from a shuffled word bank. Drag words into place or select them; drag selected words to reorder them, select one to return it, or use Clear to start again. The word count is shown, and some exercises include extra words. Accepted alternative verb forms can require different word counts. Answers are checked without regard to capitalization or final punctuation. New vocabulary is favoured without removing earlier vocabulary. Adaptive practice also supports the added tenses and exercise type.
 
 ## Verification
 
@@ -32,6 +32,6 @@ node --check questions.js
 node --check app.js
 ```
 
-Tests cover participles, subject agreement, 500 seeded mixed sessions, sentence-order tiles and scoring, Past Perfect, adaptive Present Perfect practice, reading coverage, and valid answer choices.
+Tests cover participles, subject agreement, 500 seeded mixed sessions, sentence-building tiles and scoring, Past Perfect, adaptive Present Perfect practice, reading coverage, and valid answer choices.
 
-Browser verification covered a complete 18-question challenge, correct scoring and review, and mobile layouts at 390 x 844 for gap completion, sentence ordering, question formation, and comprehension.
+Browser verification covered a complete 18-question challenge, correct scoring and review, mouse and touch dragging, keyboard controls, and mobile layouts for the exercise types.

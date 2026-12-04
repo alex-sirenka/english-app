@@ -31,7 +31,7 @@ const TYPE_LABELS = {
   mcq: "choose the correct word",
   fill: "choose the verb form for the gap",
   correction: "sentence correction",
-  formQuestion: "choosing the correctly formed question",
+  formQuestion: "forming a question",
   comprehension: "reading comprehension",
   sentenceOrder: "sentence word order",
 };
@@ -155,32 +155,19 @@ function renderQuestion() {
   nextBtn.textContent = state.index === state.questions.length - 1 ? "Finish 🏁" : "Next ➡";
   answerAreaEl.innerHTML = "";
 
-  if (q.type === "mcq") {
-    questionInstructionEl.textContent = "Choose the correct answer";
-    questionTextEl.textContent = q.question;
-    renderOptions(q.options, q.answer);
-  } else if (q.type === "correction") {
-    questionInstructionEl.textContent = "Find the correctly fixed sentence";
-    questionTextEl.textContent = `"${q.brokenSentence}"`;
-    renderOptions(q.options, q.answer);
-  } else if (q.type === "fill") {
-    questionInstructionEl.textContent = "Choose the correct verb form";
-    questionTextEl.textContent = q.question;
-    renderOptions(q.options, q.answer, q.acceptable);
-  } else if (q.type === "formQuestion") {
-    questionInstructionEl.textContent = "Choose the correctly formed question";
-    questionTextEl.textContent = q.question;
-    renderOptions(q.options, q.answer, q.acceptable);
-  } else if (q.type === "sentenceOrder") {
-    questionInstructionEl.textContent = "Select the words to build the sentence";
-    questionTextEl.textContent = q.question;
-    renderWordOrder(q.words, q.answer);
-  } else if (q.type === "comprehension") {
-    questionInstructionEl.textContent = "Read and choose the correct answer";
-    questionTextEl.textContent = q.question;
-    renderPassage(q.passage);
-    renderOptions(q.options, q.answer);
-  }
+  const instructions = {
+    mcq: "Build the sentence with the correct word",
+    fill: "Build the sentence with the correct verb form",
+    correction: "Build the corrected sentence",
+    formQuestion: "Build the correctly formed question",
+    sentenceOrder: "Arrange the words into a sentence",
+    comprehension: "Read and build your answer",
+  };
+  if (!instructions[q.type]) throw new Error(`Unsupported question type: ${q.type}`);
+  questionInstructionEl.textContent = instructions[q.type];
+  questionTextEl.textContent = q.type === "correction" ? `"${q.brokenSentence}"` : q.question;
+  if (q.type === "comprehension") renderPassage(q.passage);
+  renderWordOrder(q.words, q.sentenceAcceptable, q.answerWordCounts);
 }
 
 function renderPassage(text) {
@@ -190,8 +177,11 @@ function renderPassage(text) {
   answerAreaEl.appendChild(passage);
 }
 
-function renderWordOrder(words, correctAnswer) {
+function renderWordOrder(words, acceptableAnswers, answerLengths) {
   const selectedIndices = [];
+  const correctAnswers = new Set(acceptableAnswers.map(normalize));
+  let drag = null;
+  let suppressClick = false;
 
   const sentenceSection = document.createElement("div");
   sentenceSection.className = "word-section";
@@ -205,11 +195,11 @@ function renderWordOrder(words, correctAnswer) {
   sentence.setAttribute("aria-labelledby", sentenceLabel.id);
   const sentencePlaceholder = document.createElement("span");
   sentencePlaceholder.className = "word-placeholder";
-  sentencePlaceholder.textContent = "Choose words from the bank below.";
+  sentencePlaceholder.textContent = "Drag or select words from the bank below.";
   sentence.appendChild(sentencePlaceholder);
   const hint = document.createElement("p");
   hint.className = "word-hint";
-  hint.textContent = "Select a word in your sentence to return it to the bank.";
+  hint.textContent = "Drag to rearrange words, or select a word to return it to the bank.";
   sentenceSection.appendChild(sentenceLabel);
   sentenceSection.appendChild(sentence);
   sentenceSection.appendChild(hint);
@@ -228,8 +218,12 @@ function renderWordOrder(words, correctAnswer) {
   bankPlaceholder.className = "word-placeholder";
   bankPlaceholder.textContent = "All words used.";
   bank.appendChild(bankPlaceholder);
+  const bankHint = document.createElement("p");
+  bankHint.className = "word-hint";
+  bankHint.textContent = `Use ${answerLengths.join(" or ")} words.${words.length > answerLengths[0] ? " Some words may be extra." : ""}`;
   bankSection.appendChild(bankLabel);
   bankSection.appendChild(bank);
+  bankSection.appendChild(bankHint);
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
@@ -246,14 +240,131 @@ function renderWordOrder(words, correctAnswer) {
     tile.className = "word-tile";
     tile.textContent = word;
     tile.addEventListener("click", (event) => {
+      if (suppressClick) return;
       const selectedIndex = selectedIndices.indexOf(index);
       if (selectedIndex === -1) selectedIndices.push(index);
       else selectedIndices.splice(selectedIndex, 1);
       update();
       tile.focus({ preventScroll: event.detail !== 0 });
     });
+    tile.addEventListener("pointerdown", (event) => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      drag = {
+        index,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: event.clientX,
+        y: event.clientY,
+        active: false,
+        preview: null,
+        frame: null,
+      };
+      tile.setPointerCapture(event.pointerId);
+    });
+    tile.addEventListener("pointermove", (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      if (!drag.active && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) >= 8) {
+        drag.active = true;
+        drag.preview = document.createElement("div");
+        drag.preview.className = "word-tile word-drag-preview";
+        drag.preview.textContent = word;
+        drag.preview.setAttribute("aria-hidden", "true");
+        document.body.appendChild(drag.preview);
+        tile.classList.add("dragging");
+        drag.frame = window.requestAnimationFrame(scrollWhileDragging);
+      }
+      if (drag.active) {
+        event.preventDefault();
+        drag.preview.style.left = `${drag.x}px`;
+        drag.preview.style.top = `${drag.y}px`;
+        showDropTarget(dropTargetAt(drag.x, drag.y));
+      }
+    });
+    tile.addEventListener("pointerup", (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const dragged = drag.active;
+      const target = dragged ? dropTargetAt(event.clientX, event.clientY) : null;
+      clearDrag();
+      if (!dragged) return;
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 0);
+      if (target && moveWord(index, target)) update();
+      tile.focus({ preventScroll: true });
+    });
+    tile.addEventListener("pointercancel", (event) => {
+      if (drag && drag.pointerId === event.pointerId) clearDrag();
+    });
+    tile.addEventListener("lostpointercapture", (event) => {
+      if (drag && drag.pointerId === event.pointerId) clearDrag();
+    });
     return tile;
   });
+
+  function dropTargetAt(x, y) {
+    const element = document.elementFromPoint(x, y);
+    const zone = element?.closest(".sentence-tiles, .word-bank");
+    if (zone !== sentence && zone !== bank) return null;
+    const targetTile = element.closest(".word-tile");
+    if (zone === sentence && targetTile && sentence.contains(targetTile)) {
+      const rect = targetTile.getBoundingClientRect();
+      return { zone, index: tiles.indexOf(targetTile), after: x >= rect.left + rect.width / 2 };
+    }
+    return { zone, index: -1, after: false };
+  }
+
+  function showDropTarget(target) {
+    sentence.classList.toggle("drop-target", target?.zone === sentence);
+    bank.classList.toggle("drop-target", target?.zone === bank);
+    tiles.forEach((tile) => tile.classList.remove("drop-before", "drop-after"));
+    if (target && target.index >= 0 && target.index !== drag.index) {
+      tiles[target.index].classList.add(target.after ? "drop-after" : "drop-before");
+    }
+  }
+
+  function scrollWhileDragging() {
+    if (!drag || !drag.active) return;
+    const edge = 48;
+    const distance = drag.y < edge
+      ? -Math.ceil((edge - drag.y) / 4)
+      : drag.y > window.innerHeight - edge
+        ? Math.ceil((drag.y - (window.innerHeight - edge)) / 4)
+        : 0;
+    if (distance) {
+      window.scrollBy(0, distance);
+      showDropTarget(dropTargetAt(drag.x, drag.y));
+    }
+    drag.frame = window.requestAnimationFrame(scrollWhileDragging);
+  }
+
+  function clearDrag() {
+    if (drag.frame !== null) window.cancelAnimationFrame(drag.frame);
+    drag.preview?.remove();
+    tiles[drag.index].classList.remove("dragging");
+    sentence.classList.remove("drop-target");
+    bank.classList.remove("drop-target");
+    tiles.forEach((tile) => tile.classList.remove("drop-before", "drop-after"));
+    drag = null;
+  }
+
+  function moveWord(index, target) {
+    const current = selectedIndices.indexOf(index);
+    if (target.zone === bank) {
+      if (current === -1) return false;
+      selectedIndices.splice(current, 1);
+      return true;
+    }
+    if (target.index === index) return false;
+    if (current !== -1) selectedIndices.splice(current, 1);
+    const targetPosition = selectedIndices.indexOf(target.index);
+    const position = targetPosition === -1
+      ? selectedIndices.length
+      : targetPosition + (target.after ? 1 : 0);
+    selectedIndices.splice(position, 0, index);
+    return true;
+  }
 
   clearBtn.addEventListener("click", (event) => {
     selectedIndices.length = 0;
@@ -283,8 +394,8 @@ function renderWordOrder(words, correctAnswer) {
     clearBtn.disabled = selectedIndices.length === 0;
     announcement.textContent = givenAnswer ? `Your sentence: ${givenAnswer}` : "No words selected.";
 
-    if (selectedIndices.length === words.length) {
-      recordAnswer(givenAnswer, null, false, normalize(givenAnswer) === normalize(correctAnswer));
+    if (answerLengths.includes(selectedIndices.length)) {
+      recordAnswer(givenAnswer, correctAnswers.has(normalize(givenAnswer)));
     } else {
       state.pendingAnswer = null;
       nextBtn.disabled = true;
@@ -294,48 +405,20 @@ function renderWordOrder(words, correctAnswer) {
   update();
 }
 
-function renderOptions(options, correctAnswer, acceptable = []) {
-  const correctAnswers = new Set([correctAnswer, ...acceptable].map(normalize));
-  options.forEach((optionText) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "option-btn";
-    btn.textContent = optionText;
-    btn.addEventListener("click", () => {
-      Array.from(answerAreaEl.querySelectorAll(".option-btn")).forEach((b) =>
-        b.classList.remove("selected")
-      );
-      btn.classList.add("selected");
-      recordAnswer(optionText, null, false, correctAnswers.has(normalize(optionText)));
-    });
-    answerAreaEl.appendChild(btn);
-  });
-}
-
-function recordAnswer(givenAnswer, correctAnswer, isFill, isCorrect) {
-  state.pendingAnswer = { givenAnswer, isFill, isCorrect };
+function recordAnswer(givenAnswer, isCorrect) {
+  state.pendingAnswer = { givenAnswer, isCorrect };
   nextBtn.disabled = false;
 }
 
 function evaluateCurrentQuestion() {
   const q = state.questions[state.index];
   const pending = state.pendingAnswer;
-  let isCorrect = false;
-  let givenAnswer = pending ? pending.givenAnswer : "";
-
-  if (pending && typeof pending.isCorrect === "boolean") {
-    isCorrect = pending.isCorrect;
-  } else if (q.type === "fill" || q.type === "formQuestion") {
-    const candidates = q.acceptable && q.acceptable.length ? q.acceptable : [q.answer];
-    isCorrect = candidates.some((c) => normalize(c) === normalize(givenAnswer));
-  } else {
-    isCorrect = givenAnswer === q.answer;
-  }
+  if (!pending) throw new Error("Cannot continue without a complete answer.");
 
   state.answers.push({
     question: q,
-    givenAnswer: givenAnswer || "(no answer)",
-    isCorrect,
+    givenAnswer: pending.givenAnswer,
+    isCorrect: pending.isCorrect,
   });
 
   state.pendingAnswer = null;
@@ -392,7 +475,7 @@ function showResults() {
         a.isCorrect
           ? ""
           : `<div class="review-answer">Correct answer: <strong>${escapeHtml(
-              q.answer
+              q.sentenceAnswer
             )}</strong></div>`
       }
       <div class="review-explanation">💡 ${escapeHtml(q.explanation)}</div>

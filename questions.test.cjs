@@ -13,7 +13,8 @@ seededMath.random = () => {
 const context = vm.createContext({ Math: seededMath });
 const generator = vm.runInContext(`${readFileSync(join(__dirname, "questions.js"), "utf8")}
   ({ TENSES, QUESTION_TYPES, VERBS, LESSON_VERBS, READING_PASSAGES,
-    generateQuestions, makePresentPerfect, makeFormQuestion, makeSentenceOrderQuestion });`, context);
+    generateQuestions, makePresentPerfect, makeFormQuestion, makeSentenceOrderQuestion,
+    makeSentenceAnswer, prepareSentenceQuestion, sentenceWords });`, context);
 
 function validateChoices(question) {
   assert.ok(question.options.includes(question.answer));
@@ -21,6 +22,37 @@ function validateChoices(question) {
   const normalized = question.options.map((option) => option.toLowerCase().trim());
   assert.equal(new Set(normalized).size, question.options.length);
   assert.ok(question.explanation);
+}
+
+function canBuild(sentence, words) {
+  const bank = words.map((word) => word.toLowerCase().replace(/[.!?]+$/, ""));
+  for (const word of generator.sentenceWords(sentence)) {
+    const index = bank.indexOf(word.toLowerCase().replace(/[.!?]+$/, ""));
+    if (index === -1) return false;
+    bank.splice(index, 1);
+  }
+  return true;
+}
+
+function validateSentence(question) {
+  assert.match(question.sentenceAnswer, /[.!?]$/);
+  assert.doesNotMatch(question.sentenceAnswer, /___|\([^)]*\)/);
+  assert.ok(generator.sentenceWords(question.sentenceAnswer).length >= 3);
+  assert.ok(question.sentenceAcceptable.includes(question.sentenceAnswer));
+  for (const sentence of question.sentenceAcceptable) {
+    assert.ok(canBuild(sentence, question.words), `Missing words for "${sentence}"`);
+  }
+  const accepted = new Set([question.answer, ...(question.acceptable || [])]
+    .map((answer) => answer.toLowerCase().trim().replace(/[.!?]+$/, "")));
+  let buildableWrong = false;
+  for (const option of question.options) {
+    const sentence = generator.makeSentenceAnswer(question, option);
+    if (canBuild(sentence, question.words)) {
+      assert.ok(question.answerWordCounts.includes(generator.sentenceWords(sentence).length), sentence);
+      if (!accepted.has(option.toLowerCase().trim().replace(/[.!?]+$/, ""))) buildableWrong = true;
+    }
+  }
+  assert.ok(buildableWrong, `No incorrect answer can be built for "${question.question || question.brokenSentence}"`);
 }
 
 test("Present Perfect keeps irregular participles separate from simple past", () => {
@@ -46,7 +78,10 @@ test("mixed sessions retain all tenses and include both supplied learning themes
       assert.ok(questions.some((question) => question.material === "pumpkin"));
       assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "fill"));
       assert.ok(questions.some((question) => question.tense === "presentPerfect" && question.type === "sentenceOrder"));
-      questions.forEach(validateChoices);
+      questions.forEach((question) => {
+        validateChoices(question);
+        validateSentence(question);
+      });
     }
   }
 });
@@ -79,6 +114,44 @@ test("word-order tiles and choices preserve exactly the same words", () => {
       assert.notEqual(question.words.join(" "), words.join(" "));
       for (const option of question.options) assert.equal(tokens(option), tokens(question.answer));
     }
+  }
+});
+
+test("gap answers become full sentences, including questions and contractions", () => {
+  const cases = [
+    [{ type: "mcq", question: "He ___ a pumpkin every day." }, "plants", "He plants a pumpkin every day."],
+    [{ type: "fill", question: "My sister ___ (not / clean) the room." }, "does not clean", "My sister does not clean the room."],
+    [{ type: "fill", question: "___ my brother ___ (visit) a small island last week?" }, "did my brother visit", "Did my brother visit a small island last week?"],
+    [{ type: "fill", question: "I ___ (not / swim) right now." }, "'m not swimming", "I'm not swimming right now."],
+    [{ type: "fill", question: "Look! I ___ (not / swim)." }, "am not swimming", "Look! I am not swimming."],
+  ];
+  for (const [question, answer, expected] of cases) {
+    assert.equal(generator.makeSentenceAnswer(question, answer), expected);
+  }
+
+  const question = generator.prepareSentenceQuestion({
+    type: "mcq",
+    question: "She ___ right now.",
+    answer: "is swimming",
+    options: ["is swimming", "swims", "was swimming"],
+  });
+  assert.deepEqual([...question.answerWordCounts], [4, 5]);
+  assert.ok(question.words.includes("swims"));
+});
+
+test("reading answers use full sentences with competing answer words", () => {
+  const source = generator.READING_PASSAGES.find(
+    (passage) => passage.question === "What did Winnie make from the empty pumpkin shell?"
+  );
+  const question = generator.prepareSentenceQuestion({ ...source, type: "comprehension" });
+  assert.equal(question.sentenceAnswer, "Winnie made a helicopter from the empty pumpkin shell.");
+  for (const word of ["helicopter", "wheelbarrow", "broomstick", "basket"]) {
+    assert.ok(question.words.includes(word), word);
+  }
+  validateSentence(question);
+
+  for (const passage of generator.READING_PASSAGES) {
+    validateSentence(generator.prepareSentenceQuestion({ ...passage, type: "comprehension" }));
   }
 });
 

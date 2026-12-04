@@ -275,6 +275,7 @@ const READING_PASSAGES = [
     question: "Why did Winnie decide to grow vegetables?",
     options: ["They were difficult to carry home", "She disliked vegetables", "The market was closed", "Wilbur lost the basket"],
     answer: "They were difficult to carry home",
+    answerTemplate: "{answer}.",
     explanation: "The vegetables were difficult to bring home on a broomstick.",
   },
   {
@@ -283,6 +284,7 @@ const READING_PASSAGES = [
     question: "What problem did Winnie have in her vegetable patch?",
     options: ["Creatures ate her plants", "She forgot where her house was", "Her helicopter broke", "There were no seeds"],
     answer: "Creatures ate her plants",
+    answerTemplate: "{answer}.",
     explanation: "Snails, rabbits, and caterpillars ate the growing plants.",
   },
   {
@@ -291,6 +293,7 @@ const READING_PASSAGES = [
     question: "What did Winnie make from the empty pumpkin shell?",
     options: ["A helicopter", "A wheelbarrow", "A broomstick", "A basket"],
     answer: "A helicopter",
+    answerTemplate: "Winnie made {answer} from the empty pumpkin shell.",
     explanation: "The shell became a helicopter, not a house or a coach.",
   },
   {
@@ -299,6 +302,7 @@ const READING_PASSAGES = [
     question: "What was blocking the door?",
     options: ["A giant cabbage", "A bowl of soup", "A broomstick", "A wheelbarrow"],
     answer: "A giant cabbage",
+    answerTemplate: "{answer} was blocking the door.",
     explanation: "Was blocking describes the cabbage in the way of the door.",
   },
   {
@@ -307,6 +311,7 @@ const READING_PASSAGES = [
     question: "What does Wilbur like in his pumpkin soup?",
     options: ["Cream", "Pumpkin seeds", "Spinach", "Tomatoes"],
     answer: "Cream",
+    answerTemplate: "Wilbur likes {answer} in his pumpkin soup.",
     explanation: "Wilbur likes cream stirred into his soup.",
   },
   {
@@ -315,6 +320,7 @@ const READING_PASSAGES = [
     question: "What hasn't Winnie done yet?",
     options: ["Changed the empty shell", "Cooked pumpkin soup", "Shared the pumpkin", "Met the visitors"],
     answer: "Changed the empty shell",
+    answerTemplate: "Winnie hasn't {answer} yet.",
     explanation: "Hasn't changed uses has not + past participle for an action not completed yet.",
   },
   {
@@ -323,6 +329,7 @@ const READING_PASSAGES = [
     question: "Why is Tom still at home?",
     options: ["He hasn't finished his homework", "He has broken a cup", "He has gone fishing", "He has cleaned the room"],
     answer: "He hasn't finished his homework",
+    answerTemplate: "{answer}.",
     explanation: "Hasn't finished describes unfinished homework with a present result.",
   },
   {
@@ -331,6 +338,7 @@ const READING_PASSAGES = [
     question: "What had happened before Winnie finished her spell?",
     options: ["The pumpkin had broken away from the vine", "Winnie had made a helicopter", "Wilbur had eaten all the soup", "The visitors had emptied the shell"],
     answer: "The pumpkin had broken away from the vine",
+    answerTemplate: "{answer} before Winnie finished her spell.",
     explanation: "Had + past participle marks the earlier of two past events.",
   },
   {
@@ -339,6 +347,7 @@ const READING_PASSAGES = [
     question: "What did Mira take with her?",
     options: ["A map", "A football", "A red jacket", "A cake"],
     answer: "A map",
+    answerTemplate: "Mira took {answer} with her.",
     explanation: "The passage says she took a map.",
   },
   {
@@ -347,6 +356,7 @@ const READING_PASSAGES = [
     question: "What was Sam doing when he saw the turtle?",
     options: ["He was swimming", "He was sleeping", "He was cooking", "He was writing"],
     answer: "He was swimming",
+    answerTemplate: "{answer} when he saw the turtle.",
     explanation: "The action in progress was: Sam was swimming.",
   },
   {
@@ -355,6 +365,7 @@ const READING_PASSAGES = [
     question: "What does Lena write in her notebook?",
     options: ["New words", "A shopping list", "A song", "A map"],
     answer: "New words",
+    answerTemplate: "Lena writes {answer} in her notebook.",
     explanation: "The passage says she writes new words in her notebook.",
   },
   {
@@ -363,6 +374,7 @@ const READING_PASSAGES = [
     question: "What are the children building?",
     options: ["A sandcastle", "A submarine", "A beach hut", "A boat"],
     answer: "A sandcastle",
+    answerTemplate: "The children are building {answer}.",
     explanation: "The passage says the children are building a sandcastle.",
   },
   {
@@ -371,6 +383,7 @@ const READING_PASSAGES = [
     question: "Why did the cat climb the tree?",
     options: ["It hated the cold water", "It wanted a postcard", "It lost a shell", "It saw a rainbow"],
     answer: "It hated the cold water",
+    answerTemplate: "The cat climbed the tree because {answer}.",
     explanation: "The cat climbed the tree because it hated the cold water.",
   },
   {
@@ -379,6 +392,7 @@ const READING_PASSAGES = [
     question: "Where was the wand?",
     options: ["Behind a big rock", "In a school bag", "On a bus", "Under a bed"],
     answer: "Behind a big rock",
+    answerTemplate: "The wand was {answer}.",
     explanation: "The passage says the wand was behind a big rock.",
   },
   {
@@ -387,6 +401,7 @@ const READING_PASSAGES = [
     question: "What will Ben take tomorrow?",
     options: ["His goggles and a map", "His bike", "A football", "A red jacket"],
     answer: "His goggles and a map",
+    answerTemplate: "Ben will take {answer} tomorrow.",
     explanation: "The passage says Ben will take his goggles and a map.",
   },
 ];
@@ -965,6 +980,7 @@ function makeComprehensionQuestion(tenseKey, material) {
     question: source.question,
     options: shuffleArray(source.options),
     answer: source.answer,
+    answerTemplate: source.answerTemplate,
     explanation: source.explanation,
     sig: `comprehension|${source.question}`,
   };
@@ -997,6 +1013,99 @@ function buildQuestion(tenseKey, type) {
   if (type === "formQuestion") return makeFormQuestion(tenseKey);
   if (type === "sentenceOrder") return makeSentenceOrderQuestion(tenseKey);
   return TENSE_BUILDERS[tenseKey](type);
+}
+
+function sentenceWords(sentence) {
+  return sentence.trim().replace(/[.!?]+$/, "").split(/\s+/);
+}
+
+function wordKey(word) {
+  return word.toLowerCase().replace(/[.!?]+$/, "");
+}
+
+function missingWords(available, sentence) {
+  const counts = new Map();
+  available.forEach((word) => {
+    const key = wordKey(word);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  return sentenceWords(sentence).filter((word) => {
+    const key = wordKey(word);
+    const count = counts.get(key) || 0;
+    if (count === 0) return true;
+    counts.set(key, count - 1);
+    return false;
+  });
+}
+
+function makeSentenceAnswer(question, answer) {
+  if (question.type === "comprehension") {
+    if (!question.answerTemplate?.includes("{answer}")) {
+      throw new Error(`Missing answer template for: ${question.question}`);
+    }
+    const fragment = question.answerTemplate.startsWith("{answer}")
+      ? answer
+      : answer.charAt(0).toLowerCase() + answer.slice(1);
+    return question.answerTemplate.replace("{answer}", fragment);
+  }
+
+  if (question.type === "mcq" || question.type === "fill") {
+    const prompt = question.question.replace(/\s*\([^)]*\)/g, "");
+    const gaps = prompt.match(/___/g) || [];
+    let sentence;
+    if (gaps.length === 1) {
+      sentence = prompt.replace("___", () => answer);
+    } else if (gaps.length === 2 && /^___\s+.*?\s+___/.test(prompt)) {
+      sentence = prompt.replace(/^___\s+.*?\s+___/, () => answer);
+    } else {
+      throw new Error(`Cannot build a sentence from: ${question.question}`);
+    }
+    return capitalizeFirst(sentence).replace(/\bI\s+'m\b/g, "I'm");
+  }
+
+  if (["correction", "formQuestion", "sentenceOrder"].includes(question.type)) {
+    return answer;
+  }
+  throw new Error(`Unsupported question type: ${question.type}`);
+}
+
+function prepareSentenceQuestion(question) {
+  const fragments = [question.answer, ...(question.acceptable || [])];
+  const acceptedFragments = new Set(fragments.map(normalizeChoice));
+  const sentences = new Map();
+  fragments.forEach((fragment) => {
+    const sentence = makeSentenceAnswer(question, fragment);
+    sentences.set(normalizeChoice(sentence), sentence);
+  });
+  const sentenceAcceptable = [...sentences.values()];
+  const sentenceAnswer = makeSentenceAnswer(question, question.answer);
+  const optionSentences = question.options.map((option) => makeSentenceAnswer(question, option));
+  const bank = sentenceWords(sentenceAnswer);
+  sentenceAcceptable.forEach((sentence) => bank.push(...missingWords(bank, sentence)));
+
+  const incorrectSentences = shuffleArray(optionSentences.filter(
+    (_, index) => !acceptedFragments.has(normalizeChoice(question.options[index]))
+  ));
+  incorrectSentences.sort((a, b) => missingWords(bank, a).length - missingWords(bank, b).length);
+  let extraWords = 0;
+  let hasIncorrect = false;
+  incorrectSentences.forEach((sentence) => {
+    const missing = missingWords(bank, sentence);
+    if (hasIncorrect && extraWords + missing.length > 3) return;
+    bank.push(...missing);
+    extraWords += missing.length;
+    hasIncorrect = true;
+  });
+  const possibleSentences = optionSentences.filter((sentence) => missingWords(bank, sentence).length === 0);
+  const answerWordCounts = [...new Set([...sentenceAcceptable, ...possibleSentences]
+    .map((sentence) => sentenceWords(sentence).length))].sort((a, b) => a - b);
+
+  const words = shuffleArray(bank);
+  if (normalizeChoice(words.join(" ")) === normalizeChoice(sentenceAnswer)) {
+    const different = words.findIndex((word, index) => index > 0 && wordKey(word) !== wordKey(words[0]));
+    if (different > 0) [words[0], words[different]] = [words[different], words[0]];
+  }
+  return { ...question, sentenceAnswer, sentenceAcceptable, answerWordCounts, words };
 }
 
 // tenseFilter is kept for flexibility; the app passes null so every session is mixed.
@@ -1043,7 +1152,7 @@ function generateQuestions(tenseFilter, count, options = {}) {
     if (seen.has(q.sig)) continue;
     seen.add(q.sig);
     delete q.sig;
-    result.push(q);
+    result.push(prepareSentenceQuestion(q));
     if (focus && q.tense === focus.tense && q.type === focus.type) focusedCount += 1;
   }
   return result;

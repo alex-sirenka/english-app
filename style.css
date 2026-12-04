@@ -226,11 +226,42 @@ body {
   color: var(--text-dark);
   font: inherit;
   overflow-wrap: anywhere;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 .word-tile:hover {
   border-color: var(--bg-gradient-start);
+}
+
+.word-tile:active {
+  cursor: grabbing;
+}
+
+.word-tile.dragging {
+  opacity: 0.35;
+}
+
+.word-tiles.drop-target {
+  border-color: var(--bg-gradient-start);
+  background: #eeeafb;
+}
+
+.word-tile.drop-before {
+  box-shadow: inset 4px 0 var(--bg-gradient-start);
+}
+
+.word-tile.drop-after {
+  box-shadow: inset -4px 0 var(--bg-gradient-start);
+}
+
+.word-drag-preview {
+  position: fixed;
+  z-index: 10;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  box-shadow: 0 5px 16px rgba(45, 42, 74, 0.25);
 }
 
 .word-tile:focus-visible,
@@ -290,41 +321,6 @@ body {
   line-height: 1.5;
   padding: 14px 16px;
   text-align: left;
-}
-
-.option-btn {
-  background: #f2f2fb;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  padding: 12px 16px;
-  font-size: 1rem;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  min-height: 48px;
-}
-
-.option-btn:hover {
-  background: #e6e6fb;
-}
-
-.option-btn.selected {
-  border-color: var(--accent);
-  background: #fff3e0;
-}
-
-.fill-input {
-  width: 100%;
-  padding: 12px 16px;
-  font-size: 1.05rem;
-  border-radius: 12px;
-  border: 2px solid #ddd;
-  outline: none;
-  font-family: inherit;
-}
-
-.fill-input:focus {
-  border-color: var(--accent);
 }
 
 .nav-row {
@@ -423,8 +419,6 @@ body {
     margin-bottom: 18px;
   }
 
-  .option-btn,
-  .fill-input,
   .passage-card {
     font-size: 0.96rem;
     padding: 12px 14px;
