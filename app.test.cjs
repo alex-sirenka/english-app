@@ -179,7 +179,6 @@ test("sentence building handles repeated words and continues to another question
     words: ["a", "dog", "She", "has", "cat", "and", "a"],
     sentenceAnswer: "She has a cat and a dog.",
     sentenceAcceptable: ["She has a cat and a dog."],
-    answerWordCounts: [7],
   };
   const choice = {
     tense: "presentSimple",
@@ -189,7 +188,6 @@ test("sentence building handles repeated words and continues to another question
     words: ["walk", "day", "She", "walks", "every", "doesn't"],
     sentenceAnswer: "She doesn't walk every day.",
     sentenceAcceptable: ["She doesn't walk every day."],
-    answerWordCounts: [5],
   };
   const { app, elements } = createApp([order, choice]);
   const area = elements.get("answer-area");
@@ -225,7 +223,6 @@ test("removing and clearing words updates completion and scoring", () => {
     words: ["run", "i", "quickly"],
     sentenceAnswer: "I run quickly!",
     sentenceAcceptable: ["I run quickly!"],
-    answerWordCounts: [3],
   };
   const { app, elements } = createApp([question]);
   const area = elements.get("answer-area");
@@ -241,8 +238,9 @@ test("removing and clearing words updates completion and scoring", () => {
   assert.equal(app.pending().isCorrect, false);
 
   run.click();
-  assert.equal(next.disabled, true);
-  assert.equal(app.pending(), null);
+  assert.equal(next.disabled, false);
+  assert.equal(app.pending().givenAnswer, "i quickly");
+  assert.equal(app.pending().isCorrect, false);
   quickly.click();
   selectWord(bank, "run");
   selectWord(bank, "quickly");
@@ -262,10 +260,9 @@ test("dragging moves, inserts, reorders and returns tiles without a following cl
     type: "toPositive",
     sourceForm: "negative",
     question: "She does not have a map.",
-    words: ["map", "She", "a", "has"],
+    words: ["map", "She", "a", "has", "does"],
     sentenceAnswer: "She has a map.",
     sentenceAcceptable: ["She has a map."],
-    answerWordCounts: [4],
   };
   const { app, elements, document, flushTimers } = createApp([question]);
   const area = elements.get("answer-area");
@@ -300,6 +297,12 @@ test("dragging moves, inserts, reorders and returns tiles without a following cl
   selectWord(bank, "map");
   assert.equal(app.pending().givenAnswer, "She has a map");
   assert.equal(app.pending().isCorrect, true);
+  drag(tile(bank, "does"), sentence);
+  assert.equal(app.pending().givenAnswer, "She has a map does");
+  assert.equal(app.pending().isCorrect, false);
+  assert.equal(elements.get("next-btn").disabled, false);
+  drag(tile(sentence, "does"), bank);
+  assert.equal(app.pending().isCorrect, true);
 });
 
 test("each transformation renders its source, instruction, tiles, and review", () => {
@@ -319,7 +322,6 @@ test("each transformation renders its source, instruction, tiles, and review", (
       words,
       sentenceAnswer: answer,
       sentenceAcceptable: [answer],
-      answerWordCounts: [words.length],
       explanation: "Use the requested form.",
     };
     const { app, elements } = createApp([question]);
@@ -343,7 +345,7 @@ test("each transformation renders its source, instruction, tiles, and review", (
   }
 });
 
-test("extra words and accepted long forms are scored as complete sentences", () => {
+test("any non-empty answer can be submitted without a word-count hint", () => {
   const question = {
     tense: "presentSimple",
     type: "toNegative",
@@ -352,24 +354,42 @@ test("extra words and accepted long forms are scored as complete sentences", () 
     words: ["She", "doesn't", "run", "does", "not", "runs"],
     sentenceAnswer: "She doesn't run.",
     sentenceAcceptable: ["She doesn't run.", "She does not run."],
-    answerWordCounts: [3, 4],
+    explanation: "Use the negative form.",
   };
   const { app, elements } = createApp([question]);
   const area = elements.get("answer-area");
   const bank = area.querySelectorAll(".word-bank")[0];
   const next = elements.get("next-btn");
-  for (const word of ["She", "does", "not", "run"]) selectWord(bank, word);
+  assert.deepEqual(
+    area.querySelectorAll(".word-hint").map((hint) => hint.textContent),
+    ["Drag to rearrange words, or select a word to return it to the bank."]
+  );
+  assert.equal(next.disabled, true);
+  selectWord(bank, "She");
+  assert.equal(next.disabled, false);
+  assert.equal(app.pending().givenAnswer, "She");
+  assert.equal(app.pending().isCorrect, false);
+  for (const word of ["does", "not", "run"]) selectWord(bank, word);
   assert.equal(next.disabled, false);
   assert.equal(app.pending().isCorrect, true);
 
   area.querySelectorAll(".word-clear")[0].click();
+  assert.equal(next.disabled, true);
+  assert.equal(app.pending(), null);
   for (const word of ["She", "does", "runs"]) selectWord(bank, word);
   assert.equal(next.disabled, false);
   assert.equal(app.pending().isCorrect, false);
   selectWord(bank, "not");
   selectWord(bank, "run");
-  assert.equal(next.disabled, true);
-  assert.equal(app.pending(), null);
+  selectWord(bank, "doesn't");
+  assert.equal(wordButtons(bank).length, 0);
+  assert.equal(next.disabled, false);
+  assert.equal(app.pending().givenAnswer, "She does runs not run doesn't");
+  assert.equal(app.pending().isCorrect, false);
+  next.click();
+  assert.equal(app.answers()[0].givenAnswer, "She does runs not run doesn't");
+  assert.equal(app.answers()[0].isCorrect, false);
+  assert.equal(elements.get("results-score").textContent, "0 / 1 correct (0%)");
 });
 
 test("a complete incorrect answer can have a different word count", () => {
@@ -381,7 +401,6 @@ test("a complete incorrect answer can have a different word count", () => {
     words: ["She", "is", "swimming", "swims", "right", "now"],
     sentenceAnswer: "She is swimming right now.",
     sentenceAcceptable: ["She is swimming right now."],
-    answerWordCounts: [4, 5],
   };
   const { app, elements } = createApp([question]);
   const bank = elements.get("answer-area").querySelectorAll(".word-bank")[0];

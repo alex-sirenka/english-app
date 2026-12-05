@@ -47,10 +47,8 @@ function validateSentence(question) {
   let buildableWrong = false;
   for (const option of question.options) {
     const sentence = generator.makeSentenceAnswer(question, option);
-    if (canBuild(sentence, question.words)) {
-      assert.ok(question.answerWordCounts.includes(generator.sentenceWords(sentence).length), sentence);
-      if (!accepted.has(option.toLowerCase().trim().replace(/[.!?]+$/, ""))) buildableWrong = true;
-    }
+    if (canBuild(sentence, question.words) &&
+      !accepted.has(option.toLowerCase().trim().replace(/[.!?]+$/, ""))) buildableWrong = true;
   }
   assert.ok(buildableWrong, `No incorrect answer can be built for "${question.question || question.brokenSentence}"`);
 }
@@ -264,8 +262,8 @@ test("gap answers become full sentences, including questions and contractions", 
     answer: "is swimming",
     options: ["is swimming", "swims", "was swimming"],
   });
-  assert.deepEqual([...question.answerWordCounts], [4, 5]);
-  assert.ok(question.words.includes("swims"));
+  assert.ok(canBuild("She is swimming right now.", question.words));
+  assert.ok(canBuild("She swims right now.", question.words));
 });
 
 test("reading answers use full sentences with competing answer words", () => {

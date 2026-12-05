@@ -1238,16 +1238,12 @@ function prepareSentenceQuestion(question) {
     extraWords += missing.length;
     hasIncorrect = true;
   });
-  const possibleSentences = optionSentences.filter((sentence) => missingWords(bank, sentence).length === 0);
-  const answerWordCounts = [...new Set([...sentenceAcceptable, ...possibleSentences]
-    .map((sentence) => sentenceWords(sentence).length))].sort((a, b) => a - b);
-
   const words = shuffleArray(bank);
   if (normalizeChoice(words.join(" ")) === normalizeChoice(sentenceAnswer)) {
     const different = words.findIndex((word, index) => index > 0 && wordKey(word) !== wordKey(words[0]));
     if (different > 0) [words[0], words[different]] = [words[different], words[0]];
   }
-  return { ...question, sentenceAnswer, sentenceAcceptable, answerWordCounts, words };
+  return { ...question, sentenceAnswer, sentenceAcceptable, words };
 }
 
 // tenseFilter is kept for flexibility; the app passes null so every session is mixed.

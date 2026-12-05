@@ -183,10 +183,10 @@ function renderQuestion() {
   questionSourceLabelEl.textContent = sourceLabelFor(q);
   questionTextEl.textContent = q.question;
   questionInstructionEl.textContent = instructionFor(q);
-  renderWordOrder(q.words, q.sentenceAcceptable, q.answerWordCounts);
+  renderWordOrder(q.words, q.sentenceAcceptable);
 }
 
-function renderWordOrder(words, acceptableAnswers, answerLengths) {
+function renderWordOrder(words, acceptableAnswers) {
   const selectedIndices = [];
   const correctAnswers = new Set(acceptableAnswers.map(normalize));
   let drag = null;
@@ -227,12 +227,8 @@ function renderWordOrder(words, acceptableAnswers, answerLengths) {
   bankPlaceholder.className = "word-placeholder";
   bankPlaceholder.textContent = "All words used.";
   bank.appendChild(bankPlaceholder);
-  const bankHint = document.createElement("p");
-  bankHint.className = "word-hint";
-  bankHint.textContent = `Use ${answerLengths.join(" or ")} words.${words.length > answerLengths[0] ? " Some words may be extra." : ""}`;
   bankSection.appendChild(bankLabel);
   bankSection.appendChild(bank);
-  bankSection.appendChild(bankHint);
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
@@ -403,7 +399,7 @@ function renderWordOrder(words, acceptableAnswers, answerLengths) {
     clearBtn.disabled = selectedIndices.length === 0;
     announcement.textContent = givenAnswer ? `Your answer: ${givenAnswer}` : "No words selected.";
 
-    if (answerLengths.includes(selectedIndices.length)) {
+    if (selectedIndices.length > 0) {
       recordAnswer(givenAnswer, correctAnswers.has(normalize(givenAnswer)));
     } else {
       state.pendingAnswer = null;
