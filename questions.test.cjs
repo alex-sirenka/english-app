@@ -78,12 +78,13 @@ test("mixed sessions contain only transformations and cover every tense and dire
       for (const [type, sourceForm] of [
         ["toNegative", "positive"], ["toPositive", "negative"],
         ["toQuestion", "positive"], ["toQuestion", "negative"],
+        ["toPositive", "question"], ["toNegative", "question"],
       ]) {
         assert.ok(questions.some((question) => question.type === type && question.sourceForm === sourceForm));
       }
       questions.forEach((question) => {
         assert.ok(generator.QUESTION_TYPES.includes(question.type));
-        assert.match(question.question, /\.$/);
+        assert.match(question.question, question.sourceForm === "question" ? /\?$/ : /\.$/);
         assert.notEqual(
           question.question.toLowerCase().replace(/[.!?]$/, ""),
           question.sentenceAnswer.toLowerCase().replace(/[.!?]$/, "")
@@ -172,6 +173,13 @@ test("each tense transforms positive and negative sentences with correct agreeme
         assert.equal(toQuestion.answer, sentence(question, "?"));
         validateSentence(generator.prepareSentenceQuestion(toQuestion));
       }
+      for (const [type, expected] of [["toPositive", positive], ["toNegative", negative]]) {
+        const fromQuestion = makeSwimTransformation(tense, type, "question", subject);
+        assert.equal(fromQuestion.question, sentence(question, "?"));
+        assert.equal(fromQuestion.answer, sentence(expected));
+        if (type === "toNegative") assert.ok(fromQuestion.acceptable.includes(sentence(expanded)));
+        validateSentence(generator.prepareSentenceQuestion(fromQuestion));
+      }
       validateSentence(generator.prepareSentenceQuestion(toNegative));
       validateSentence(generator.prepareSentenceQuestion(toPositive));
     }
@@ -192,6 +200,10 @@ test("compound subjects keep correct agreement and name capitalization", () => {
 
   const question = makeSwimTransformation("presentPerfect", "toQuestion", "negative", "Tom and Anna");
   assert.equal(question.answer, "Have Tom and Anna swum across the pool today?");
+
+  const fromQuestion = makeSwimTransformation("presentPerfect", "toPositive", "question", "Tom and Anna");
+  assert.equal(fromQuestion.question, "Have Tom and Anna swum across the pool today?");
+  assert.equal(fromQuestion.answer, "Tom and Anna have swum across the pool today.");
 });
 
 test("negative sources include both contracted and expanded forms", () => {

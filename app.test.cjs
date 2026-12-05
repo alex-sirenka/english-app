@@ -174,6 +174,7 @@ test("sentence building handles repeated words and continues to another question
   const order = {
     tense: "presentSimple",
     type: "toPositive",
+    sourceForm: "negative",
     question: "She does not have a cat and a dog.",
     words: ["a", "dog", "She", "has", "cat", "and", "a"],
     sentenceAnswer: "She has a cat and a dog.",
@@ -183,6 +184,7 @@ test("sentence building handles repeated words and continues to another question
   const choice = {
     tense: "presentSimple",
     type: "toNegative",
+    sourceForm: "positive",
     question: "She walks every day.",
     words: ["walk", "day", "She", "walks", "every", "doesn't"],
     sentenceAnswer: "She doesn't walk every day.",
@@ -218,6 +220,7 @@ test("removing and clearing words updates completion and scoring", () => {
   const question = {
     tense: "presentSimple",
     type: "toPositive",
+    sourceForm: "negative",
     question: "I do not run quickly.",
     words: ["run", "i", "quickly"],
     sentenceAnswer: "I run quickly!",
@@ -257,6 +260,7 @@ test("dragging moves, inserts, reorders and returns tiles without a following cl
   const question = {
     tense: "presentSimple",
     type: "toPositive",
+    sourceForm: "negative",
     question: "She does not have a map.",
     words: ["map", "She", "a", "has"],
     sentenceAnswer: "She has a map.",
@@ -300,14 +304,17 @@ test("dragging moves, inserts, reorders and returns tiles without a following cl
 
 test("each transformation renders its source, instruction, tiles, and review", () => {
   const cases = [
-    ["toPositive", "She does not have a map.", "She has a map.", ["She", "has", "a", "map"], "Make this sentence positive"],
-    ["toNegative", "She has a map.", "She doesn't have a map.", ["She", "doesn't", "have", "a", "map"], "Make this sentence negative"],
-    ["toQuestion", "She doesn't have a map.", "Does she have a map?", ["Does", "she", "have", "a", "map"], "Make a positive question"],
+    ["toPositive", "negative", "She does not have a map.", "She has a map.", ["She", "has", "a", "map"], "Build a positive sentence", "Starting negative sentence:"],
+    ["toNegative", "positive", "She has a map.", "She doesn't have a map.", ["She", "doesn't", "have", "a", "map"], "Build a negative sentence", "Starting positive sentence:"],
+    ["toQuestion", "negative", "She doesn't have a map.", "Does she have a map?", ["Does", "she", "have", "a", "map"], "Build a positive question", "Starting negative sentence:"],
+    ["toPositive", "question", "Does she have a map?", "She has a map.", ["She", "has", "a", "map"], "Build a positive sentence", "Starting question:"],
+    ["toNegative", "question", "Does she have a map?", "She doesn't have a map.", ["She", "doesn't", "have", "a", "map"], "Build a negative sentence", "Starting question:"],
   ];
-  for (const [type, source, answer, words, instruction] of cases) {
+  for (const [type, sourceForm, source, answer, words, instruction, sourceLabel] of cases) {
     const question = {
       tense: "presentSimple",
       type,
+      sourceForm,
       question: source,
       words,
       sentenceAnswer: answer,
@@ -321,6 +328,7 @@ test("each transformation renders its source, instruction, tiles, and review", (
     assert.ok(bank, type);
     assert.equal(area.querySelectorAll(".option-btn").length, 0, type);
     assert.equal(area.querySelectorAll(".passage-card").length, 0);
+    assert.equal(elements.get("question-source-label").textContent, sourceLabel);
     assert.equal(elements.get("question-text").textContent, source);
     assert.ok(elements.get("question-instruction").textContent.includes(instruction));
     assert.ok(elements.get("question-instruction").textContent.includes("Present Simple"));
@@ -330,6 +338,7 @@ test("each transformation renders its source, instruction, tiles, and review", (
     elements.get("next-btn").click();
     const review = elements.get("results-review").children[0].html;
     assert.ok(review.includes(instruction));
+    assert.ok(review.includes(sourceLabel));
     assert.ok(review.includes(source));
   }
 });
@@ -338,6 +347,7 @@ test("extra words and accepted long forms are scored as complete sentences", () 
   const question = {
     tense: "presentSimple",
     type: "toNegative",
+    sourceForm: "positive",
     question: "She runs.",
     words: ["She", "doesn't", "run", "does", "not", "runs"],
     sentenceAnswer: "She doesn't run.",
@@ -366,6 +376,7 @@ test("a complete incorrect answer can have a different word count", () => {
   const question = {
     tense: "presentContinuous",
     type: "toPositive",
+    sourceForm: "negative",
     question: "She isn't swimming right now.",
     words: ["She", "is", "swimming", "swims", "right", "now"],
     sentenceAnswer: "She is swimming right now.",

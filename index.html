@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>English Tenses Challenge</title>
-  <link rel="stylesheet" href="style.css?v=transformations-1" />
+  <link rel="stylesheet" href="style.css?v=transformations-2" />
 </head>
 <body>
   <div class="app">
@@ -19,7 +19,7 @@
         <p class="big-emoji">🎲📚🚀</p>
         <p class="intro-text">
           Press the button and a surprise quiz or test will be picked for you!
-          Drag words into order to turn sentences into positive or negative statements and questions.
+          Drag words into order to transform sentences and questions.
         </p>
         <button id="start-btn" class="btn btn-primary">▶ START</button>
         <div id="picking" class="picking hidden">
@@ -39,8 +39,11 @@
       </div>
 
       <div class="card">
+        <div class="source-card">
+          <p id="question-source-label" class="source-label"></p>
+          <h2 id="question-text" class="question-text"></h2>
+        </div>
         <p id="question-instruction" class="instruction"></p>
-        <h2 id="question-text" class="question-text"></h2>
         <div id="answer-area" class="answer-area"></div>
         <div class="nav-row">
           <button id="next-btn" class="btn btn-primary" disabled>Next ➡</button>
@@ -60,7 +63,7 @@
     </section>
   </div>
 
-  <script src="questions.js?v=transformations-1"></script>
-  <script src="app.js?v=transformations-1"></script>
+  <script src="questions.js?v=transformations-2"></script>
+  <script src="app.js?v=transformations-2"></script>
 </body>
 </html>

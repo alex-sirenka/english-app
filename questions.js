@@ -1015,6 +1015,8 @@ const TRANSFORMATION_PATTERNS = [
   { type: "toPositive", sourceForm: "negative" },
   { type: "toQuestion", sourceForm: "positive" },
   { type: "toQuestion", sourceForm: "negative" },
+  { type: "toPositive", sourceForm: "question" },
+  { type: "toNegative", sourceForm: "question" },
 ];
 
 const TRANSFORMATION_RULES = {
@@ -1124,7 +1126,9 @@ function makeTransformationQuestion(tenseKey, type, sourceForm) {
   const negativeForms = [negativeShort, negativeLong];
   const answer = type === "toPositive" ? positive : type === "toNegative" ? negativeShort : original.answer;
   const acceptable = type === "toNegative" ? negativeForms : [answer];
-  const source = sourceForm === "positive" ? positive : randomChoice(negativeForms);
+  const source = sourceForm === "positive"
+    ? positive
+    : sourceForm === "negative" ? randomChoice(negativeForms) : original.answer;
   const subjectLength = subject.text.split(/\s+/).length;
   const verbIndex = type === "toQuestion"
     ? subjectLength + 1
@@ -1146,7 +1150,9 @@ function makeTransformationQuestion(tenseKey, type, sourceForm) {
     answer,
     acceptable,
     options: uniq([...acceptable, wrongVerbAnswer, ...(wrongAuxiliaryAnswer ? [wrongAuxiliaryAnswer] : [])]),
-    explanation: `${sourceForm === "negative" ? "Remove the negative first. " : ""}${TRANSFORMATION_RULES[tenseKey][type]}`,
+    explanation: `${sourceForm === "negative"
+      ? "Remove the negative first. "
+      : sourceForm === "question" ? "Change the question to statement word order. " : ""}${TRANSFORMATION_RULES[tenseKey][type]}`,
     sig: `${type}|${sourceForm}|${original.sig}`,
   };
 }

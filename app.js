@@ -15,6 +15,7 @@ const pickingEl = document.getElementById("picking");
 const quizTitleEl = document.getElementById("quiz-title");
 const quizProgressEl = document.getElementById("quiz-progress");
 const progressFillEl = document.getElementById("progress-fill");
+const questionSourceLabelEl = document.getElementById("question-source-label");
 const questionInstructionEl = document.getElementById("question-instruction");
 const questionTextEl = document.getElementById("question-text");
 const answerAreaEl = document.getElementById("answer-area");
@@ -34,9 +35,15 @@ const TYPE_LABELS = {
 };
 
 const TYPE_INSTRUCTIONS = {
-  toNegative: "Make this sentence negative",
-  toPositive: "Make this sentence positive",
-  toQuestion: "Make a positive question from this sentence",
+  toNegative: "Build a negative sentence",
+  toPositive: "Build a positive sentence",
+  toQuestion: "Build a positive question",
+};
+
+const SOURCE_LABELS = {
+  positive: "Starting positive sentence:",
+  negative: "Starting negative sentence:",
+  question: "Starting question:",
 };
 
 function normalize(text) {
@@ -156,6 +163,13 @@ function instructionFor(question) {
   return `${TENSES[question.tense]}: ${TYPE_INSTRUCTIONS[question.type]}`;
 }
 
+function sourceLabelFor(question) {
+  if (!Object.prototype.hasOwnProperty.call(SOURCE_LABELS, question.sourceForm)) {
+    throw new Error(`Unsupported source form: ${question.sourceForm}`);
+  }
+  return SOURCE_LABELS[question.sourceForm];
+}
+
 function renderQuestion() {
   const q = state.questions[state.index];
   quizTitleEl.textContent = state.title;
@@ -166,8 +180,9 @@ function renderQuestion() {
   nextBtn.textContent = state.index === state.questions.length - 1 ? "Finish 🏁" : "Next ➡";
   answerAreaEl.innerHTML = "";
 
-  questionInstructionEl.textContent = instructionFor(q);
+  questionSourceLabelEl.textContent = sourceLabelFor(q);
   questionTextEl.textContent = q.question;
+  questionInstructionEl.textContent = instructionFor(q);
   renderWordOrder(q.words, q.sentenceAcceptable, q.answerWordCounts);
 }
 
@@ -182,7 +197,7 @@ function renderWordOrder(words, acceptableAnswers, answerLengths) {
   const sentenceLabel = document.createElement("p");
   sentenceLabel.id = "sentence-label";
   sentenceLabel.className = "word-label";
-  sentenceLabel.textContent = "Your sentence";
+  sentenceLabel.textContent = "Your answer";
   const sentence = document.createElement("div");
   sentence.className = "word-tiles sentence-tiles";
   sentence.setAttribute("role", "group");
@@ -386,7 +401,7 @@ function renderWordOrder(words, acceptableAnswers, answerLengths) {
     sentencePlaceholder.hidden = selectedIndices.length > 0;
     bankPlaceholder.hidden = selectedIndices.length < words.length;
     clearBtn.disabled = selectedIndices.length === 0;
-    announcement.textContent = givenAnswer ? `Your sentence: ${givenAnswer}` : "No words selected.";
+    announcement.textContent = givenAnswer ? `Your answer: ${givenAnswer}` : "No words selected.";
 
     if (answerLengths.includes(selectedIndices.length)) {
       recordAnswer(givenAnswer, correctAnswers.has(normalize(givenAnswer)));
@@ -458,7 +473,7 @@ function showResults() {
     const item = document.createElement("div");
     item.className = `review-item ${a.isCorrect ? "" : "incorrect"}`.trim();
 
-    const questionLabel = `${instructionFor(q)}: ${q.question}`;
+    const questionLabel = `${sourceLabelFor(q)} ${q.question} ${instructionFor(q)}`;
 
     item.innerHTML = `
       <div class="review-question">${i + 1}. ${a.isCorrect ? "✅" : "❌"} ${escapeHtml(

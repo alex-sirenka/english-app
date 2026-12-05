@@ -18,7 +18,7 @@ Sources:
 
 The anagram source's "has swam" is corrected to "has swum". The verb table stores simple past and past participles separately. "Gotten" follows the American English form used in the gap-completion source.
 
-Each mixed quiz/test covers all seven tenses through sentence transformations. Turn a positive sentence into a negative one, turn a negative into a positive, or make a positive question from either form, without changing the tense. For example, "She plays football" becomes "She doesn't play football" or "Does she play football?" Standalone reading-comprehension questions are not included.
+Each mixed quiz/test covers all seven tenses through sentence transformations. Every exercise shows a labelled starting sentence or question and states which form to build, without changing the tense. Turn a positive sentence into a negative one, turn a negative into a positive, make a positive question from either, or turn a question into a positive or negative sentence. For example, "Does she play football?" becomes "She plays football" or "She doesn't play football." Standalone reading-comprehension questions are not included.
 
 Build each answer from a shuffled word bank. Drag words into place or select them; drag selected words to reorder them, select one to return it, or use Clear to start again. The word count is shown, and some words are extra. Contracted and uncontracted negatives are accepted and can require different word counts. Answers are checked without regard to capitalization or final punctuation. New vocabulary is favoured without removing earlier vocabulary. Adaptive practice focuses on transformation types; statistics for the former exercise types remain stored but are not used to select a focus.
 
@@ -32,6 +32,6 @@ node --check questions.js
 node --check app.js
 ```
 
-Tests cover transformations in all tenses, participles, subject agreement, contracted and uncontracted negatives, seeded mixed sessions, sentence-building tiles and scoring, and adaptive practice.
+Tests cover transformations in both directions across all tenses, participles, subject agreement, contracted and uncontracted negatives, seeded mixed sessions, sentence-building tiles and scoring, and adaptive practice.
 
 Browser verification covered a complete 18-question challenge, scoring and review, mouse and touch dragging, keyboard controls, and a mobile layout.

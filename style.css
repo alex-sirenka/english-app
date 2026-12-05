@@ -160,9 +160,19 @@ body {
   transition: width 0.3s ease;
 }
 
-.instruction {
+.source-card {
+  background: #f7f6ff;
+  border: 1px solid #e6e3f5;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.source-label {
   font-size: 0.9rem;
-  color: #888;
+  font-weight: bold;
+  color: #5f5a78;
   margin: 0 0 6px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -170,8 +180,16 @@ body {
 
 .question-text {
   font-size: 1.3rem;
-  margin: 0 0 20px;
+  margin: 0;
   line-height: 1.5;
+}
+
+.instruction {
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: #4b408a;
+  margin: 0 0 16px;
+  text-align: left;
 }
 
 .answer-area {
@@ -411,7 +429,6 @@ body {
 
   .question-text {
     font-size: 1.1rem;
-    margin-bottom: 16px;
   }
 
   .answer-area {
